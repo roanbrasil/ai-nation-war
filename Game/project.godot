@@ -1,0 +1,21 @@
+config_version=5
+[application]
+config/name="AI Nation WAR"
+run/main_scene="res://Main.tscn"
+config/icon="res://icone.png"
+config/features=PackedStringArray("4.8", "C#", "Forward Plus")
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+[input_devices]
+pointing/emulate_mouse_from_touch=false
+[dotnet]
+project/assembly_name="Cinzas"
+[rendering]
+lights_and_shadows/directional_shadow/size=4096
+limits/global_shader_variables/buffer_size=524288
+textures/vram_compression/import_etc2_astc=true
+renderer/rendering_method.mobile="mobile"

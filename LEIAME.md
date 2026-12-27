@@ -1,0 +1,27 @@
+# AI Nation WAR
+
+Jogo de estratégia 3D em tempo real: nações futuristas, robôs com IA, energia escassa e invasão de máquinas inimigas.
+Para jogar: atalho "AI Nation WAR" na área de trabalho, ou `./jogar.sh`. A ajuda fica em Menu > Como jogar.
+
+| Pasta | O que é |
+|---|---|
+| `Core/` | Regras do jogo, só com números inteiros, sem motor gráfico |
+| `Game/` | Parte 3D em Godot 4.8 (.NET 10) |
+| `Server/` | Servidor para até 4 pessoas |
+| `Art/` | Scripts que geram modelos (Blender), texturas, sons e trilha. Nada de terceiros |
+| `Sim/` | Partidas automáticas para medir equilíbrio |
+| `Tests/` | Testes das regras |
+
+`env.sh` aponta para o Godot e o .NET 10 em `/mnt/flamengo/tools`.
+
+- Compilar: `. env.sh; cd Game; dotnet build`
+- Servidor: `. env.sh; dotnet run --project Server -- 7777`. Fora da rede de casa, a porta 7777 (TCP) precisa estar aberta para quem entra.
+- Testar regras: `. env.sh; cd Tests; dotnet test`
+- Testar mouse, teclado e telas: `PLACA=1 ./foto.sh 1280x720 comandos`
+- Medir velocidade: `PLACA=1 ./foto.sh 1920x1080 fps:9000`. O teste usa tela virtual, que limita o resultado; compare com a linha CONTROLE.
+- Medir equilíbrio: `./med.sh <partidas por processo> <nações>`
+- Filmar o clipe: `./filme.sh <pasta>` e `python3 Art/clipe.py <pasta> <saida.mp4>`
+- Gerar pacotes: `./empacotar.sh linux windows mac servidor`. Exige os modelos de exportação do Godot 4.8 .NET; Android exige também o SDK, e iPhone exige um Mac com Xcode.
+- Refazer a arte, dentro de `Art/`: `python3 texturas.py ../Game/tex`, `python3 sons.py ../Game/snd`, `blender -b -P modelos.py -- ../Game/models ../Game/ico`
+
+Comparação com outros jogos: `COMPARACAO.md`.

@@ -1,0 +1,10 @@
+bin/
+obj/
+.godot/
+*.log
+versoes/
+pacotes/
+Game/dados/
+Game/override.cfg
+__pycache__/
+*.blend1
