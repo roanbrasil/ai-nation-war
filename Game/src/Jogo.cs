@@ -28,7 +28,7 @@ public partial class Jogo : Node3D
     public void Abrir(Partida p)
     {
         mundo?.QueueFree(); V.Clear(); Sel.Clear(); Fila.Clear(); grupos.Clear(); donos.Clear(); linhas.Clear(); acum = desdeTick = 0; ultAuto = 0; Modo = Modo.Nada; fantasma = null; fantMuro.Clear(); Vitrine = Espectador = Pausado = false; atraso = 0; Velocidade = 1; P = p; Eu = p.Me;
-        mundo = new Node3D(); AddChild(mundo); Ter = new Terreno(); mundo.AddChild(Ter); Fx = new Efeitos(); mundo.AddChild(Fx); if (W.Tick == 0) W.Step([]); Ter.Montar(W, int.Parse(p.Inicio.Split('|')[2]), Leve); Cam = new CameraRts { Limite = new(W.Map.W * Terreno.T, W.Map.H * Terreno.T), Borda = Opcoes.Borda && !Toque }; mundo.AddChild(Cam); Cam.MakeCurrent(); Nev = new Nevoa(); mundo.AddChild(Nev); Nev.Montar(W, Eu);
+        mundo = new Node3D(); AddChild(mundo); Ter = new Terreno(); mundo.AddChild(Ter); Fx = Visao.Fx = new Efeitos(); mundo.AddChild(Fx); if (W.Tick == 0) W.Step([]); Ter.Montar(W, int.Parse(p.Inicio.Split('|')[2]), Leve); Cam = new CameraRts { Limite = new(W.Map.W * Terreno.T, W.Map.H * Terreno.T), Borda = Opcoes.Borda && !Toque }; mundo.AddChild(Cam); Cam.MakeCurrent(); Nev = new Nevoa(); mundo.AddChild(Nev); Nev.Montar(W, Eu);
         Sincronizar(true); if (Base is { } b) Cam.Alvo = V[b.Id].Pos; Cam.Pular(); Hud.NovoMapa();
     }
     public void Local(int nacao, int planeta, int rivais, int nivel, uint semente = 0)
@@ -51,7 +51,7 @@ public partial class Jogo : Node3D
     void Sincronizar(bool mudo)
     {
         foreach (var l in new[] { W.Units, W.Builds }) foreach (var e in l) Um(e, mudo); foreach (var e in W.Nodes) if (e.T is K.City or K.OilSpring or K.Carcass) Um(e, mudo);
-        foreach (int id in V.Keys.Where(k => W.Get(k) == null).ToList()) { var v = V[id]; V.Remove(id); Sel.Remove(id); donos.Remove(id); if (v.E.T is K.Wall or K.Gate) MudouMuro(v.E); if (mudo || !v.Visible || v.E.Inside != 0) v.QueueFree(); else { if (v.Predio && v.E.D.Size > 1) Cam.Tremer(v.Position, .8f); v.Morrer(Fx); } }
+        foreach (int id in V.Keys.Where(k => W.Get(k) == null).ToList()) { var v = V[id]; V.Remove(id); Sel.Remove(id); donos.Remove(id); if (v.E.T is K.Wall or K.Gate) MudouMuro(v.E); if (mudo || !v.Visible || v.E.Inside != 0) v.QueueFree(); else { if (v.Restava > 0 && !v.E.D.IsNode && !v.E.D.IsWorker) Hud.Dano(v, -v.Restava); if (v.Predio && v.E.D.Size > 1) Cam.Tremer(v.Position, .8f); v.Morrer(Fx); } }
         foreach (var (x, y, _) in W.Blasts) if (!mudo) { var p = Terreno.Chao(x * Visao.M, y * Visao.M); Fx.Atomica(p); Cam.Tremer(p, 2.5f); }
         if (mudo) return; foreach (var s in W.Log) { int i = s.IndexOf(':'); if (int.Parse(s[..i]) != Eu || Vitrine) continue; string t = s[(i + 1)..]; bool ruim = t.Contains("inimigo") || t.Contains("foi invadida") || t.Contains("bloqueada") || t == "caiu"; Hud.Mensagem(t == "caiu" ? "Sua nação caiu" : t, ruim); if (t.EndsWith("pronto")) Hud.Tocar("pronto"); }
         if (!Vitrine && !Espectador && Rodando && (W.Over || !Meu.Alive)) { Rodando = W.Over ? false : Rede != null; Hud.Fim(W.Over && W.Winner == Eu); }
@@ -60,7 +60,7 @@ public partial class Jogo : Node3D
     void MudouMuro(Entity e) { foreach (var v in V.Values) if (v.E.T is K.Wall or K.Gate && Math.Abs(v.E.Cx - e.Cx) + Math.Abs(v.E.Cy - e.Cy) <= 1) v.Vizinhos(EhMuro); }
     void Um(Entity e, bool mudo)
     {
-        if (!V.TryGetValue(e.Id, out var v)) { V[e.Id] = v = Visao.Criar(W, e, mundo); if (e.T is K.Wall or K.Gate) MudouMuro(e); if (!mudo && e.D.IsBuilding && !e.Done && e.Owner == Eu) Fx.Poeira(v.Position, e.D.Size); } v.Tick();
+        if (!V.TryGetValue(e.Id, out var v)) { V[e.Id] = v = Visao.Criar(W, e, mundo); if (e.T is K.Wall or K.Gate) MudouMuro(e); if (!mudo && e.D.IsBuilding && !e.Done && e.Owner == Eu) Fx.Poeira(v.Position, e.D.Size); } v.Tick(); int dv = v.Mudou(); if (!mudo && v.Visible && e.Inside == 0) Hud.Dano(v, dv);
         if (donos.TryGetValue(e.Id, out int d) && d != e.Owner) { if (!mudo) Fx.Invasao(v.Centro - Vector3.Up, Visao.Cor(W, e.Owner)); Sel.Remove(e.Id); } donos[e.Id] = e.Owner;
         bool ve = Vitrine || Espectador || W.Sees(Eu, e); if (ve) v.JaVista = true; v.Mostrar(e.Inside == 0 && (ve || v.Predio && v.JaVista)); if (!e.Fired || mudo) return; v.Recuar(); if (!V.TryGetValue(e.ShotAt, out var t) || !v.Visible && !t.Visible) return; bool perto = e.D.Range <= 2;
         if (!perto) { Fx.Tiro(v.Boca(), t.Centro + (t.Predio ? new Vector3(GD.Randf() * 3 - 1.5f, GD.Randf() * 2, GD.Randf() * 3 - 1.5f) : default), Visao.Cor(W, e.Owner), e.T switch { K.Tank or K.Artillery or K.Destroyer => 2, K.Rocket or K.AntiAir or K.Fighter or K.Gunship => 3, K.Siege => 4, K.Humanoid or K.Spider or K.Laser or K.Drone or K.Commando => 1, _ => 0 }); if (e.T is K.Artillery or K.Destroyer) Cam.Tremer(v.Position, .1f); } else Fx.Lascas(t.Centro, new(.45f, .12f, .08f));
@@ -224,9 +224,9 @@ public partial class Jogo : Node3D
 /// Preferências guardadas entre uma partida e outra.
 public static class Opcoes
 {
-    const string Arq = "user://opcoes.cfg"; public static float Musica = .7f, Efeitos = .9f; public static int Qualidade = OS.HasFeature("mobile") ? 0 : 2; public static bool Borda = true; public static string Nome = "Jogador", Endereco = "", Chave = ""; public static int Nacao;
-    public static void Ler() { var c = new ConfigFile(); c.Load(Arq); T G<[MustBeVariant] T>(string k, T d) => c.GetValue("jogo", k, Variant.From(d)).As<T>(); Musica = G("musica", Musica); Efeitos = G("efeitos", Efeitos); Qualidade = G("qualidade", Qualidade); Borda = G("borda", Borda); Nome = G("nome", Nome); Endereco = G("endereco", Endereco); Nacao = Math.Clamp(G("nacao", 0), 0, 7); Chave = G("chave", ""); if (Chave == "") { Chave = Guid.NewGuid().ToString("N")[..16]; Gravar(); } }
-    public static void Gravar() { var c = new ConfigFile(); foreach (var (k, v) in new (string, Variant)[] { ("musica", Musica), ("efeitos", Efeitos), ("qualidade", Qualidade), ("borda", Borda), ("nome", Nome), ("endereco", Endereco), ("nacao", Nacao), ("chave", Chave) }) c.SetValue("jogo", k, v); c.Save(Arq); }
+    const string Arq = "user://opcoes.cfg"; public static float Musica = .7f, Efeitos = .9f; public static int Qualidade = OS.HasFeature("mobile") ? 0 : 2; public static bool Borda = true, Barras = true, Numeros = true; public static string Nome = "Jogador", Endereco = "", Chave = ""; public static int Nacao;
+    public static void Ler() { var c = new ConfigFile(); c.Load(Arq); T G<[MustBeVariant] T>(string k, T d) => c.GetValue("jogo", k, Variant.From(d)).As<T>(); Musica = G("musica", Musica); Efeitos = G("efeitos", Efeitos); Qualidade = G("qualidade", Qualidade); Borda = G("borda", Borda); Barras = G("barras", Barras); Numeros = G("numeros", Numeros); Nome = G("nome", Nome); Endereco = G("endereco", Endereco); Nacao = Math.Clamp(G("nacao", 0), 0, 7); Chave = G("chave", ""); if (Chave == "") { Chave = Guid.NewGuid().ToString("N")[..16]; Gravar(); } }
+    public static void Gravar() { var c = new ConfigFile(); foreach (var (k, v) in new (string, Variant)[] { ("musica", Musica), ("efeitos", Efeitos), ("qualidade", Qualidade), ("borda", Borda), ("barras", Barras), ("numeros", Numeros), ("nome", Nome), ("endereco", Endereco), ("nacao", Nacao), ("chave", Chave) }) c.SetValue("jogo", k, v); c.Save(Arq); }
     static int Canal(string n) { int i = AudioServer.GetBusIndex(n); if (i >= 0) return i; AudioServer.AddBus(); i = AudioServer.BusCount - 1; AudioServer.SetBusName(i, n); return i; }
     public static void Aplicar(Jogo j)
     {

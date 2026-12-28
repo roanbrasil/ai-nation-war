@@ -18,10 +18,13 @@ Para jogar: atalho "AI Nation WAR" na área de trabalho, ou `./jogar.sh`. A ajud
 - Servidor: `. env.sh; dotnet run --project Server -- 7777`. Fora da rede de casa, a porta 7777 (TCP) precisa estar aberta para quem entra.
 - Testar regras: `. env.sh; cd Tests; dotnet test`
 - Testar mouse, teclado e telas: `PLACA=1 ./foto.sh 1280x720 comandos`
+- Fotos de perto das unidades: `PLACA=1 ./foto.sh 1280x720 perto:<pasta>[:gente|carros|ar|mar]`; batalha com vida e dano: `combate:<pasta>`
 - Medir velocidade: `PLACA=1 ./foto.sh 1920x1080 fps:9000`. O teste usa tela virtual, que limita o resultado; compare com a linha CONTROLE.
 - Medir equilíbrio: `./med.sh <partidas por processo> <nações>`
 - Filmar o clipe: `./filme.sh <pasta>` e `python3 Art/clipe.py <pasta> <saida.mp4>`
 - Gerar pacotes: `./empacotar.sh linux windows mac servidor`. Exige os modelos de exportação do Godot 4.8 .NET; Android exige também o SDK, e iPhone exige um Mac com Xcode.
 - Refazer a arte, dentro de `Art/`: `python3 texturas.py ../Game/tex`, `python3 sons.py ../Game/snd`, `blender -b -P modelos.py -- ../Game/models ../Game/ico`
+  - `organico.py` tem as ferramentas de forma, `gente.py` pessoas, robôs e animais, `maquinas.py` veículos, aeronaves e navios
+  - Só alguns modelos: `SO="tanque lancha" blender ...`; só alguns ícones: acrescente os nomes no fim
 
 Comparação com outros jogos: `COMPARACAO.md`.

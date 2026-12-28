@@ -24,13 +24,13 @@ public static class Kit
     public static ShaderMaterial Shader(string n) => new() { Shader = GD.Load<Shader>($"res://shaders/{n}.gdshader") };
     static Color C(float r, float g, float b) => new Color(r, g, b).LinearToSrgb();
 
-    public static Color Folha = C(.075f, .14f, .035f), Folha2 = C(.17f, .17f, .04f);
+    public static Color Folha = C(.13f, .235f, .055f), Folha2 = C(.24f, .27f, .065f);
     /// Troca a cor da vegetação conforme o planeta.
     public static void Vegetacao(Color a, Color b) { Folha = a; Folha2 = b; foreach (var (n, c) in new[] { ("leaf", a), ("leaf2", b) }) if (mats.TryGetValue(n, out var m) && m is ShaderMaterial x) { x.SetShaderParameter("base", c); x.SetShaderParameter("worn", c * .55f); } }
     public static Material Mat(string n)
     {
         if (mats.TryGetValue(n, out var m)) return m;
-        if (n == "luz") return mats[n] = Shader("luz");
+        if (n == "luz") return mats[n] = Shader("luz"); if (n == "vivo") return mats[n] = Vivo();
         if (n == "uran") return mats[n] = new StandardMaterial3D { AlbedoColor = new(.12f, .4f, .08f), EmissionEnabled = true, Emission = new(.3f, 1, .15f), EmissionEnergyMultiplier = 1.6f, Roughness = .25f };
         if (n == "crystal") return mats[n] = new StandardMaterial3D { AlbedoColor = new(.45f, .68f, .82f), Metallic = .5f, Roughness = .12f, EmissionEnabled = true, Emission = new(.1f, .3f, .45f), EmissionEnergyMultiplier = .5f };
         if (n == "gold") return mats[n] = new StandardMaterial3D { AlbedoColor = new(.95f, .66f, .2f), Metallic = .85f, Roughness = .32f };
@@ -70,6 +70,14 @@ public static class Kit
         var x = Shader("peca");
         foreach (var (k, v) in new (string, Variant)[] { ("base", b), ("worn", w), ("metal", me), ("metal_worn", mw), ("rough", r), ("wear", we), ("dust", d), ("scale", s), ("nstr", ns), ("noise_t", Tex("ruido")), ("nrm_t", Tex(t + "_n")), ("mask_t", Tex(t + "_m")) }) x.SetShaderParameter(k, v);
         x.SetShaderParameter("use_team", n == "time"); return mats[n] = x;
+    }
+
+    /// Material único das unidades; a tabela vem do mesmo arquivo que gera os modelos.
+    static ShaderMaterial Vivo()
+    {
+        var x = Shader("vivo"); var l = Json.ParseString(System.Text.Encoding.UTF8.GetString(Bytes("models/materiais.json"))).AsGodotArray(); var t = new Vector4[5][]; for (int i = 0; i < 5; i++) t[i] = new Vector4[64];
+        for (int i = 0; i < l.Count; i++) { var v = l[i].AsGodotDictionary()["v"].AsGodotArray(); Vector3 T(int k) { var a = v[k].AsFloat32Array(); return new(a[0], a[1], a[2]); } float F(int k) => v[k].AsSingle(); Vector4 J(Vector3 a, float w) => new(a.X, a.Y, a.Z, w); t[0][i] = J(T(0), F(2)); t[1][i] = J(T(1), F(3)); t[2][i] = new(F(4), F(5), F(6), F(7)); t[3][i] = J(T(8), F(9)); t[4][i] = new(F(10), F(11), F(12), 0); }
+        foreach (var (k, i) in new[] { ("t_cor", 0), ("t_gasto", 1), ("t_uso", 2), ("t_camo", 3), ("t_extra", 4) }) x.SetShaderParameter(k, t[i]); x.SetShaderParameter("noise_t", Tex("ruido")); x.SetShaderParameter("nrm_t", Tex("painel_n")); x.SetShaderParameter("mask_t", Tex("painel_m")); return x;
     }
 
     /// Peças do modelo pelo nome dado no Blender (corpo, arma, coxa…).

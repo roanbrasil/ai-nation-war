@@ -140,7 +140,8 @@ namespace Cinzas.Core
             t.Owner = side; t.Order = Order.Idle; t.LastFoe = 0; t.Hidden = false; foreach (var u in Units) if (u.Inside == t.Id) Hit(u, 1 << 28, null); Log.Add($"{side}:{t.D.Name} agora é seu"); Log.Add($"{old}:{t.D.Name} foi invadido pelo inimigo");
         }
         void Apply(Command c)
-        {
+        { if (c.Side < 0 || c.Side >= P.Length) return; // ordem de lado inexistente não derruba a partida
+           
             var p = P[c.Side]; if (c.Type == Cmd.Place)
             {
                 var k = (K)c.C; if (!CanPlace(c.Side, k, c.A, c.B) || !p.Can(p.Cost(k))) return; p.Pay(p.Cost(k)); var b = Add(c.Side, k, c.A, c.B, false); var w = Get(c.Unit); if (w != null && w.Owner == c.Side && w.D.IsWorker) { if (w.Order != Order.Build || Get(w.Target) == null) { w.Order = Order.Build; w.Target = b.Id; } } return;

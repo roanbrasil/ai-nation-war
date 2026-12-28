@@ -15,7 +15,7 @@ namespace Cinzas.Core
 
     public sealed class Def
     {
-        public K Id; public Kls Class; public Layer Layer; public string Name = "", Info = "";
+        public K Id; public Kls Class; public Layer Layer; public string Name = "", Info = "", Weapon = "";
         public int Hp, Speed, Dmg, Range, Cool = 10, Sight = 7, Size = 1, Time, Era, Pop, Energy, Capacity, Splash, MinRange, Store, Max; public K At; public int[] Cost = new int[11];
         public int VsInf = 100, VsVeh = 100, VsAir, VsBld = 60; // porcentagem do dano por tipo de alvo; VsAir 0 = não alcança aeronaves
         public bool IsUnit => Id <= K.SeaLift; public bool IsBuilding => Id >= K.Hq && Id <= K.Cyber; public bool IsNode => Id >= K.Tree && Id <= K.Carcass; public bool IsAnimal => Id >= K.Deer && Id <= K.Wolf; public bool IsWorker => Id == K.Worker || Id == K.Collector;
@@ -67,6 +67,8 @@ namespace Cinzas.Core
             t[(int)k] = new Def { Id = k, Class = Kls.Building, Name = n, Info = info, Era = era, Size = size, Hp = hp, Time = time, Cost = cost, Energy = energy, Pop = pop, Dmg = dmg, Range = range, Cool = cool, Sight = sight, VsAir = va, VsInf = vi, VsVeh = vv, Store = store };
         static void Nature(K k, string n, Kls c, int hp, string info, int size = 1, int speed = 0, int dmg = 0, int cool = 12) => t[(int)k] = new Def { Id = k, Class = c, Name = n, Info = info, Hp = hp, Size = size, Speed = speed, Dmg = dmg, Range = 1, Cool = cool, Sight = 0, VsBld = 0 };
 
+        /// Nome da arma de cada um. O dano por tiro é Dmg; a pausa entre tiros é Cool, em décimos de segundo.
+        static void Arm() { foreach (var (k, n) in new[] { (K.Worker, "Ferramentas"), (K.Scout, "Pistola"), (K.Rifle, "Fuzil de assalto"), (K.Rocket, "Lança-foguetes de ombro"), (K.Sniper, "Rifle de precisão"), (K.Commando, "Carabina silenciada"), (K.Tank, "Canhão de 120 mm"), (K.Artillery, "Obuseiro de 155 mm"), (K.Apc, "Metralhadora 12,7 mm"), (K.Dog, "Garra hidráulica"), (K.Humanoid, "Fuzil de plasma"), (K.HeavyBot, "Canhões rotativos"), (K.Spider, "Canhões de plasma"), (K.Siege, "Canhão de trilho"), (K.Gunship, "Mísseis e canhão"), (K.Fighter, "Mísseis ar-ar"), (K.Drone, "Metralhadora leve"), (K.Patrol, "Canhão duplo de 30 mm"), (K.Destroyer, "Canhão naval duplo"), (K.Hq, "Torre de guarda"), (K.Turret, "Canhão duplo"), (K.AntiAir, "Mísseis antiaéreos"), (K.Laser, "Feixe de laser"), (K.Boar, "Presas"), (K.Wolf, "Mordida") }) t[(int)k].Weapon = n; }
         static Defs()
         {
             const Kls I = Kls.Infantry, V = Kls.Vehicle, B = Kls.Robot, A = Kls.Air, S = Kls.Ship; const Layer G = Layer.Ground, W = Layer.Water, Y = Layer.Air;
@@ -129,6 +131,7 @@ namespace Cinzas.Core
             Nature(K.OilSpring, "Nascente de petróleo", N, 1, "Construa um poço de petróleo em cima.", 2); Nature(K.Carcass, "Carne", N, 1, "Dá comida.");
             Nature(K.Deer, "Cervo", Z, 30, "Manso. Dá 120 de carne.", 1, 110); Nature(K.Boar, "Javali mutante", Z, 140, "Revida quando atacado. Dá 320 de carne.", 1, 125, 9); Nature(K.Wolf, "Lobo mutante", Z, 75, "Ataca quem chega perto. Dá 60 de carne.", 1, 165, 8);
             Nature(K.City, "Cidade-prisão", N, 1, "Reféns das IAs rebeldes. Leve soldados até a cerca para libertar.", 4);
+            Arm();
         }
         public static Res ResOf(K k) => k switch { K.Tree => Res.Wood, K.StoneMine => Res.Stone, K.IronMine => Res.Iron, K.GoldMine => Res.Gold, K.SiliconMine => Res.Silicon, K.GraphiteMine => Res.Graphite, K.UraniumMine => Res.Uranium, _ => Res.Food };
         public static IEnumerable<K> TrainedAt(K b) { for (var k = K.Worker; k <= K.SeaLift; k++) if (Of(k).At == b) yield return k; }

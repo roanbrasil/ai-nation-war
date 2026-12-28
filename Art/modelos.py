@@ -52,13 +52,16 @@ class P:
             a,b_=random.uniform(.06,.22),random.uniform(.06,.25); s.box((p[0]+random.uniform(-w,w)/2,p[1]+random.uniform(-d,d)/2,p[2]+h/3),(a,b_,random.uniform(.4,1)*h),random.choice([m,'plate','dark']),bev=.01)
         return s
     def done(s):
-        bmesh.ops.recalc_face_normals(s.b,faces=s.b.faces); me=bpy.data.meshes.new(s.n); s.b.to_mesh(me); s.b.free(); o=bpy.data.objects.new(s.n,me); C.objects.link(o)
+        if s.n!='arvore' or len(s.b.faces)<1900: bmesh.ops.recalc_face_normals(s.b,faces=s.b.faces)
+        me=bpy.data.meshes.new(s.n); s.b.to_mesh(me); s.b.free(); o=bpy.data.objects.new(s.n,me); C.objects.link(o)
         for m in s.m: me.materials.append(M(m))
         w=o.modifiers.new('w','WEIGHTED_NORMAL'); w.keep_sharp=False; w.weight=80; return o
 FILES={}
 def save(f,*ps): FILES[f]=[p.done() for p in ps]
 pi=math.pi; H=pi/2
 def rnd(a): return random.uniform(-a,a)
+import os
+DIR=os.path.dirname(os.path.abspath(__file__)); exec(open(DIR+'/organico.py').read())
 
 # ---------- Soberanos ----------
 def leg(L1,L2,k,tag=''):
@@ -379,8 +382,15 @@ for i in range(2):
     b=P('arvore'); h=random.uniform(4.6,5.6); b.rod((0,0,0),(rnd(.1),rnd(.1),h*.9),.17,'bark',.04,8)
     [b.at((0,0,h*(.24+.105*k)),(rnd(.05),rnd(.05),k*.9)) and [b.box((math.cos(t)*.55*(1.55-.2*k),math.sin(t)*.55*(1.55-.2*k),-.12),(1.25*(1.55-.2*k),.62*(1.55-.2*k)*.8,.16),'leaf' if (j+k)%3 else 'leaf2',(0,.38+rnd(.1),t),0,.35,.25) for j,t in enumerate([q*2*pi/9+k*.35 for q in range(9)])] for k in range(7)]; b.at(); b.cyl((0,0,h*.97),.2,.9,'leaf',n=7,r2=.02,bev=0)
     save(f'arvore{i}',b)
-b=P('arvore'); b.rod((0,0,0),(.1,0,2.2),.2,'bark',.14,8)
-for k in range(9): t=k*2.4; b.rod((.1,0,1.7),(.9*math.cos(t),.9*math.sin(t),2.8+rnd(.4)),.06,'bark',.03,5); bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=2,radius=random.uniform(.62,.9)); [setattr(v,'co',v.co*random.uniform(.8,1.14)) for v in bm.verts]; b.put(bm,random.choice(['leaf','leaf','leaf2']),(.95*math.cos(t)*(k%3+.6)/2,.95*math.sin(t)*(k%3+.6)/2,2.9+(k%4)*.32),(0,0,0),0,False)
+b=P('arvore'); _st=random.getstate(); random.seed(3); cano(b,[(0,0,-.1),(.03,.0,.5),(.12,.05,1.4),(.06,.02,2.3),(.10,0,3.2)],[.26,.17,.14,.11,.05],'bark',9); copas=[]      # tronco torto, galhos e folhas soltas em tufos
+for k in range(11): t=k*2.4+.3; z=1.35+k*.17; R=1.30-.045*k*(k>5)-(.0 if k<8 else .35); q=(.1+R*math.cos(t),R*math.sin(t),z+.75+rnd(.15)); cano(b,[(.09,.03,z),(.1+R*.5*math.cos(t),R*.5*math.sin(t),z+.30),q],[.06,.04,.018],'bark',6,2); copas.append((q,random.uniform(.62,.86)))
+copas+=[((.1,0,3.75),.80),((.1,0,3.0),.95)]
+for (cx,cy,cz),R in copas:
+    for i in range(78):
+        d=Vector((rnd(1),rnd(1),rnd(1)+.25)).normalized(); c_=Vector((cx,cy,cz))+Vector((d.x,d.y,d.z*.72))*R*random.uniform(.62,1.05); n=(d+Vector((rnd(.55),rnd(.55),rnd(.55)))).normalized(); u=n.cross(Vector((rnd(1),rnd(1),rnd(1)))).normalized(); v=n.cross(u); L=random.uniform(.13,.23); bm=bmesh.new(); ps=[c_-u*L,c_+v*L*.55+n*.03,c_+u*L*1.1-n*.04,c_-v*L*.55+n*.03]
+        for f in(ps,ps[::-1]): bm.faces.new([bm.verts.new(x) for x in f])
+        b.put(bm,'leaf' if random.random()<.72 else 'leaf2',(0,0,0),(0,0,0),0,False)
+random.setstate(_st)
 save('arvore2',b)
 b=P('arvore'); b.rod((0,0,0),(.15,.05,3.0),.19,'graph',.08,8)
 for k in range(8): t=k*2.1; z=1.2+k*.26; p=(.8*math.cos(t),.8*math.sin(t),z+.7); b.rod((.1,.03,z),p,.05,'graph',.025,5); b.rod(p,(p[0]*1.5,p[1]*1.3,p[2]+.5),.025,'graph',.01,4)
@@ -414,26 +424,45 @@ b=P('poste'); b.rod((0,0,0),(.1,0,4.6),.09,'plate',.06); b.rod((.1,0,4.6),(1.3,0
 b=P('barreira'); b.box((0,0,.45),(2.2,.6,.9),'conc',bev=.06,ty=.4); b.box((.2,-.24,.55),(1.4,.04,.16),'orange',(-.22,0,0),0); save('barreira',b)
 for i in range(3): b=P('pedra'); bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=1,radius=.5); [setattr(v,'co',v.co*random.uniform(.65,1.15)) for v in bm.verts]; bmesh.ops.scale(bm,vec=(1,1,.6),verts=bm.verts); b.put(bm,'conc',(0,0,.1),(0,0,0),.03,False); save(f'pedra{i}',b)
 
+for q in('gente','maquinas'): exec(open(f'{DIR}/{q}.py').read())
+
+def unico(o):       # exporta com um só material; o tipo de cada face vai no UV
+    me=o.data; ids=[MVI.index(m.name) if m.name in MV else 0 for m in me.materials]; uv=me.uv_layers.new(name='UVMap'); mi=[p.material_index for p in me.polygons]
+    for p in me.polygons:
+        for l in p.loop_indices: uv.data[l].uv=((ids[p.material_index]+.5)/64,.5)
+    ms=list(me.materials); me.materials.clear(); me.materials.append(M('vivo')); return lambda: (me.materials.clear(),[me.materials.append(m) for m in ms],[setattr(p,'material_index',i) for p,i in zip(me.polygons,mi)])
+COL['vivo']=(.5,.5,.5)
+SO=os.environ.get('SO','').split()
 for f,os_ in FILES.items():
+    if SO and f not in SO: continue
+    volta=[unico(o) for o in os_] if f in VIVOS else []
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in os_]
-    bpy.ops.export_scene.gltf(filepath=f'{OUT}/{f}.glb',use_selection=True,export_apply=True,export_vertex_color='ACTIVE',export_texcoords=False,export_animations=False,export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=f'{OUT}/{f}.glb',use_selection=True,export_apply=True,export_vertex_color='ACTIVE',export_texcoords=f in VIVOS,export_animations=False,export_yup=True)
+    [v() for v in volta]
     print('MODELO',f,sum(len(o.data.polygons) for o in os_))
 if PRE:
     S=bpy.context.scene; import json
     ord_=[n for n in FILES if (len(A)<3 or n in A[2:]) and not n.startswith(('ruina','predio','pedra','base_soberana'))]
     for o in [o for v in FILES.values() for o in v]: o.location=(0,0,-500)
     w=bpy.data.worlds.new('w'); S.world=w; w.use_nodes=True; w.node_tree.nodes[0].inputs[0].default_value=(.55,.65,.8,1); s=bpy.data.lights.new('s','SUN'); s.energy=4.5; o=bpy.data.objects.new('s',s); C.objects.link(o); o.rotation_euler=(.8,0,-.9)
-    c=bpy.data.cameras.new('c'); c.type='ORTHO'; co=bpy.data.objects.new('c',c); C.objects.link(co); S.camera=co; S.render.engine='CYCLES'; S.cycles.samples=12; S.cycles.use_denoising=True; S.render.film_transparent=True; S.render.resolution_x=S.render.resolution_y=128; S.view_settings.view_transform='AgX'; S.view_settings.exposure=.5; S.render.threads_mode='FIXED'; S.render.threads=6
+    c=bpy.data.cameras.new('c'); c.type='ORTHO'; co=bpy.data.objects.new('c',c); C.objects.link(co); S.camera=co; S.render.engine='CYCLES'; S.cycles.samples=12; S.cycles.use_denoising=True; S.render.film_transparent=True; S.render.resolution_x=S.render.resolution_y=int(os.environ.get('LADO','128')); S.view_settings.view_transform='AgX'; S.view_settings.exposure=.5; S.render.threads_mode='FIXED'; S.render.threads=6
     H1={'caminhante':2.25,'cerco':2.75}
     POS=json.load(open(PRE+'/pose.json'))
     for f in ord_:
         ps=[]; 
         for o in FILES[f]:
-            nm=o.name.split('.')[0]; L=POS.get(f,{}).get(nm,[[0,0,0,0]])
+            nm=o.name.split('.')[0]; PM=POSE.get(f,{}).get(nm)
+            if PM is not None:
+                for i,q in enumerate(PM):
+                    x=o if i==0 else o.copy()
+                    if i: C.objects.link(x)
+                    x.matrix_world=q; ps.append(x)
+                continue
+            L=POS.get(f,{}).get(nm,[[0,0,0,0]])
             for i,q in enumerate(L):
                 x=o if i==0 else o.copy(); 
                 if i: C.objects.link(x)
                 x.location=q[:3]; x.rotation_euler=(q[3] if len(q)>3 else 0,0,0); ps.append(x)
         bpy.context.view_layer.update(); P3=[x.matrix_world@Vector(v) for x in ps for v in x.bound_box]; mn=Vector([min(p[i] for p in P3) for i in range(3)]); mx=Vector([max(p[i] for p in P3) for i in range(3)]); m=(mn+mx)/2; d=Vector((-.75,-1,.62)).normalized(); co.location=m+d*60; co.rotation_euler=(-d).to_track_quat('-Z','Y').to_euler(); q=co.rotation_euler.to_quaternion().inverted(); E=[q@(p-m) for p in P3]; c.ortho_scale=1.06*2*max(max(abs(e.x),abs(e.y)) for e in E)
         S.render.filepath=f'{PRE}/{f}.png'; bpy.ops.render.render(write_still=True)
-        for x in ps: x.location=(0,0,-500)
+        for x in ps: x.matrix_world=Matrix.Translation((0,0,-500))

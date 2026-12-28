@@ -54,4 +54,10 @@ public class RedeTests
         await Task.WhenAll(Enumerable.Range(0, 4).Select(i => Ate(i, 900))); Assert.Single(p.Select(x => x.W.Hash()).Distinct()); foreach (var x in c) x.Dispose();
     }
     [Fact] public async Task Lixo_na_rede_nao_derruba_o_servidor() { using var s = new Servidor(0) { IntervaloMs = 5 }; using var a = new Cliente("127.0.0.1", s.PortaReal, "A|;:", "k"); a.Mandar("O|1,2"); a.Mandar("NACAO"); a.Mandar("NACAO|999"); a.Mandar("PLANETA|-4"); a.Mandar(new string('z', 300000)); await Task.Delay(200); using var b = new Cliente("127.0.0.1", s.PortaReal, "B", "k2"); Assert.StartsWith("SALA|0", await Espera(b, "SALA")); }
+    [Fact] public void OrdemDeLadoInexistenteNaoDerruba() { var w = MapGen.Create(1, [0, 1]); w.Step([new Command(-1, Cmd.Move, 1, 5, 5), new Command(99, Cmd.Move, 1, 5, 5)]); Assert.Equal(1, w.Tick); }
+    [Fact] public void TodoMundoQueAtiraTemArmaComNome() { for (var k = K.Worker; k <= K.Cyber; k++) { var d = Defs.Of(k); if (d.Dmg > 0) Assert.NotEqual("", d.Weapon); } }
+    [Fact] public void CadaTiroTiraODanoDaArma()
+    {
+        var w = MapGen.Create(1, [0, 1]); var a = w.Add(0, K.Tank, 30, 72); var b = w.Add(1, K.HeavyBot, 33, 72); int hp = b.Hp; w.Step([new Command(0, Cmd.Attack, a.Id, b.Id)]); for (int i = 0; i < 40 && b.Hp == hp; i++) w.Step([]); Assert.Equal(Defs.Of(K.Tank).Dmg * Defs.Of(K.Tank).VsVeh / 100, hp - b.Hp);
+    }
 }

@@ -9,7 +9,7 @@ public partial class Autoteste : Node
     void Foto(string f) { GetViewport().GetTexture().GetImage().SavePng(f); GD.Print($"foto {f} tick {J.P?.W.Tick}"); }
     async Task Rodar()
     {
-        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
+        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "combate": await Combate(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
         GD.Print("FIM"); GetTree().Quit(falhas > 0 ? 1 : 0);
     }
     async Task Fotos(string[] a)
@@ -29,6 +29,25 @@ public partial class Autoteste : Node
         J.Abrir(new Partida(Partida.Comeco(4, 0, 0, [int.Parse(a[1]), 6], 0, 0))); J.Vitrine = true; J.Nev.Ligada = false; J.Hud.EmJogo(); var w = J.W; J.Cam.Livre = false; int bx = 14, by = 34; var u = Enumerable.Range((int)K.Worker, (int)K.SeaLift + 1).Select(i => (K)i).ToList(); for (int i = 0; i < u.Count; i++) { var e = w.Add(0, u[i], bx + i % 8 * 3, by + i / 8 * 4); e.X += 500; }
         var pr = Enumerable.Range((int)K.Hq, (int)K.Cyber - (int)K.Hq + 1).Select(i => (K)i).ToList(); int x = 60, y = 72; foreach (var k in pr) { if (x + 5 > 96) { x = 60; y += 6; } w.Add(0, k, x, y); x += Defs.Of(k).Size + 1; } foreach (var k in new[] { K.Deer, K.Boar, K.Wolf }) w.Add(-1, k, bx + 24 + (int)k % 3 * 2, by + 8);
         J.Adiantar(1); foreach (var v in J.V.Values) if (!v.Predio) v.Giro = .5f; J.Rodando = false; J.Cam.Alvo = new((bx + 5) * 3, (by + 3) * 3); J.Cam.Zoom = 26; J.Cam.Pular(); await Quadros(5); Foto(a[2] + "/d1.png"); J.Cam.Alvo = new((bx + 17) * 3, (by + 4) * 3); J.Cam.Pular(); await Quadros(4); Foto(a[2] + "/d2.png"); J.Cam.Alvo = new((bx + 7) * 3, (by + 10) * 3); J.Cam.Pular(); await Quadros(4); Foto(a[2] + "/d3.png"); J.Cam.Alvo = new(84 * 3, 84 * 3); J.Cam.Zoom = 45; J.Cam.Pular(); await Quadros(4); Foto(a[2] + "/d4.png");
+    }
+    /// Fotos de perto: perto:<pasta>[:grupo]. Cada grupo parado e andando.
+    async Task Perto(string[] a)
+    {
+        J.Abrir(new Partida(Partida.Comeco(1, 0, 0, [0, 6], 0, 0))); J.Espectador = true; J.Nev.Visible = false; J.Hud.EmJogo(); J.Hud.Visible = false; J.Cam.Livre = false; var w = J.W; foreach (var p in w.P) { p.Era = 3; for (int i = 0; i < 11; i++) p.Res[i] = 900; } var cam = new Camera3D { Near = .1f, Far = 600 }; AddChild(cam);
+        async Task Grupo(string nome, K[] ks, int x, int y, int passo, float dist, float alto, float fov, int lado = 0)
+        {
+            if (a.Length > 2 && a[2] != nome) return; var l = ks.Select((k, i) => w.Add(lado, k, x + (i % 5) * passo, y + i / 5 * passo)).ToList(); J.Adiantar(w.Tick + 1); foreach (var e in l) J.V[e.Id].Giro = .35f; J.Rodando = true; var c = new Vector3((x + (Math.Min(5, l.Count) - 1) * passo / 2f + .5f) * 3, 0, (y + (l.Count - 1) / 5 * passo / 2f + .5f) * 3);
+            async Task Tira(string n, Vector3 q) { cam.LookAtFromPosition(q + new Vector3(dist * .25f, alto, dist), q + new Vector3(0, alto * .28f, 0), Vector3.Up); cam.Fov = fov; cam.MakeCurrent(); J.Cam.Alvo = new(q.X, q.Z); await Quadros(4); Foto($"{a[1]}/{nome}-{n}.png"); }
+            J.Rodando = false; await Quadros(6); await Tira("parado", c); J.Rodando = true; foreach (var e in l) J.Fila.Add(new(e.Owner, Cmd.Move, e.Id, e.Cx, e.Cy + 7)); double t0 = Time.GetTicksMsec(); while (Time.GetTicksMsec() - t0 < 1500) await Quadros(1); var vs = l.Where(e => J.V.ContainsKey(e.Id)).Select(e => J.V[e.Id].Position).ToList(); var m = vs.Aggregate((p, q) => p + q) / vs.Count; await Tira("andando", m with { Y = 0 }); foreach (var e in l) if (w.Get(e.Id) != null) { e.X = 5000; e.Y = 5000; e.Hp = 0; }
+        }
+        var bi = new[] { K.Worker, K.Rifle, K.Rocket, K.Sniper, K.Medic, K.Commando, K.Humanoid, K.HeavyBot, K.Dog, K.Scout }; int cx = w.Map.W / 2; await Grupo("gente", bi, 30, 66, 1, 9.5f, 4.2f, 38); await Grupo("carros", [K.Tank, K.Artillery, K.Apc, K.Spider, K.Siege], 28, 72, 3, 21, 9, 42); await Grupo("ar", [K.Gunship, K.Fighter, K.AirLift, K.Drone, K.Collector], 28, 78, 3, 24, 13, 42); int by = cx; while (w.Map.Pass(cx, by, Layer.Water, 0)) by--; await Grupo("mar", [K.Patrol, K.Destroyer, K.SeaLift], cx - 5, cx + 8, 4, 22, 8, 42);
+    }
+    /// Uma batalha pequena com a tela normal do jogo: vida, dano e arma à vista.
+    async Task Combate(string pasta)
+    {
+        J.Abrir(new Partida(Partida.Comeco(1, 0, 0, [0, 2], 0, 0))); J.Nev.Ligada = false; J.Hud.EmJogo(); var w = J.W; J.Cam.Livre = false; int x = 26, y = 70; foreach (var (lado, dx) in new[] { (0, 0), (1, 9) }) { var ks = new[] { K.Rifle, K.Humanoid, K.Rocket, K.Rifle, K.Tank, K.HeavyBot, K.Humanoid, K.Dog }; for (int i = 0; i < ks.Length; i++) w.Add(lado, ks[i], x + dx + (i / 4) * (lado == 0 ? -2 : 2), y + i % 4 * 2); }
+        J.Adiantar(w.Tick + 1); foreach (var e in w.Units.Where(e => e.Owner is 0 or 1 && e.X / 1000 > 15 && e.Y / 1000 > 60)) J.Fila.Add(new(e.Owner, Cmd.March, e.Id, e.Owner == 0 ? x + 8 : x + 1, e.Cy)); J.Rodando = true; J.Cam.Alvo = new((x + 4.5f) * 3, (y + 3.5f) * 3); J.Cam.Zoom = 17; J.Cam.Pular(); double t0 = Time.GetTicksMsec(); int n = 0; var tk = w.Units.First(u => u.T == K.Tank && u.Owner == 0); J.Escolher([tk.Id], false);
+        while (Time.GetTicksMsec() - t0 < 9000 && n < 4) { await Quadros(1); if (Time.GetTicksMsec() - t0 > 2200 + n * 1100) Foto($"{pasta}/combate{n++}.png"); }
     }
     async Task Menus(string pasta) { J.AbrirVitrine(); await Quadros(3); Foto($"{pasta}/menu.png"); J.Hud.Nova(); await Quadros(2); Foto($"{pasta}/nova.png"); J.Hud.Online(); await Quadros(2); Foto($"{pasta}/online.png"); }
     async Task Fps(int t)
