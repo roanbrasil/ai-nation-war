@@ -9,7 +9,7 @@ public partial class Autoteste : Node
     void Foto(string f) { GetViewport().GetTexture().GetImage().SavePng(f); GD.Print($"foto {f} tick {J.P?.W.Tick}"); }
     async Task Rodar()
     {
-        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "combate": await Combate(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
+        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "bases": await Bases(a[1]); break; case "passo": await PassoLado(a); break; case "combate": await Combate(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
         GD.Print("FIM"); GetTree().Quit(falhas > 0 ? 1 : 0);
     }
     async Task Fotos(string[] a)
@@ -40,7 +40,28 @@ public partial class Autoteste : Node
             async Task Tira(string n, Vector3 q) { cam.LookAtFromPosition(q + new Vector3(dist * .25f, alto, dist), q + new Vector3(0, alto * .28f, 0), Vector3.Up); cam.Fov = fov; cam.MakeCurrent(); J.Cam.Alvo = new(q.X, q.Z); await Quadros(4); Foto($"{a[1]}/{nome}-{n}.png"); }
             J.Rodando = false; await Quadros(6); await Tira("parado", c); J.Rodando = true; foreach (var e in l) J.Fila.Add(new(e.Owner, Cmd.Move, e.Id, e.Cx, e.Cy + 7)); double t0 = Time.GetTicksMsec(); while (Time.GetTicksMsec() - t0 < 1500) await Quadros(1); var vs = l.Where(e => J.V.ContainsKey(e.Id)).Select(e => J.V[e.Id].Position).ToList(); var m = vs.Aggregate((p, q) => p + q) / vs.Count; await Tira("andando", m with { Y = 0 }); foreach (var e in l) if (w.Get(e.Id) != null) { e.X = 5000; e.Y = 5000; e.Hp = 0; }
         }
-        var bi = new[] { K.Worker, K.Rifle, K.Rocket, K.Sniper, K.Medic, K.Commando, K.Humanoid, K.HeavyBot, K.Dog, K.Scout }; int cx = w.Map.W / 2; await Grupo("gente", bi, 30, 66, 1, 9.5f, 4.2f, 38); await Grupo("carros", [K.Tank, K.Artillery, K.Apc, K.Spider, K.Siege], 28, 72, 3, 21, 9, 42); await Grupo("ar", [K.Gunship, K.Fighter, K.AirLift, K.Drone, K.Collector], 28, 78, 3, 24, 13, 42); int by = cx; while (w.Map.Pass(cx, by, Layer.Water, 0)) by--; await Grupo("mar", [K.Patrol, K.Destroyer, K.SeaLift], cx - 5, cx + 8, 4, 22, 8, 42);
+        var bi = new[] { K.Worker, K.Rifle, K.Rocket, K.Sniper, K.Medic, K.Commando, K.Humanoid, K.HeavyBot, K.Dog, K.Scout }; int cx = w.Map.W / 2; await Grupo("robos", [K.Humanoid, K.Humanoid, K.Humanoid, K.HeavyBot, K.Dog], 30, 66, 1, 7.5f, 3.2f, 40, 1); await Grupo("povo", [K.Worker, K.Rifle, K.Sniper, K.Medic, K.Rocket], 30, 66, 1, 7f, 3f, 38); await Grupo("bichos", [K.Deer, K.Deer, K.Wolf, K.Boar], 30, 66, 1, 7.5f, 3.2f, 38, -1); await Grupo("gente", bi, 30, 66, 1, 9.5f, 4.2f, 38); await Grupo("carros", [K.Tank, K.Artillery, K.Apc, K.Spider, K.Siege], 28, 72, 3, 21, 9, 42); await Grupo("ar", [K.Gunship, K.Fighter, K.AirLift, K.Drone, K.Collector], 28, 78, 3, 24, 13, 42); int by = cx; while (w.Map.Pass(cx, by, Layer.Water, 0)) by--; await Grupo("mar", [K.Patrol, K.Destroyer, K.SeaLift], cx - 5, cx + 8, 4, 22, 8, 42);
+    }
+    /// Uma base de cada nação, para ver cores e bandeiras.
+    async Task Bases(string pasta)
+    {
+        foreach (var (n, ns) in new[] { ("a", new[] { 0, 1, 4, 6 }), ("b", new[] { 2, 3, 5, 7 }) })
+        {
+            J.Abrir(new Partida(Partida.Comeco(1, 0, 0, ns, 0, 0))); J.Espectador = true; J.Nev.Visible = false; J.Hud.EmJogo(); J.Hud.Visible = false; J.Cam.Livre = false; var w = J.W; var cam = new Camera3D { Far = 900, Fov = 40 }; AddChild(cam); var pos = new List<Vector3>();
+            for (int i = 0; i < 4; i++) { var q = w.Builds.First(e => e.Owner == i && e.T == K.Hq); int x = q.Cx, y = q.Cy; w.Add(i, K.Barracks, x + 4, y - 1); w.Add(i, K.Factory, x - 5, y - 1); foreach (var (k, dx, dy) in new[] { (K.Tank, 0, 5), (K.Rifle, 2, 5), (K.Rifle, 3, 5), (K.Humanoid, 4, 5), (K.Humanoid, 5, 5), (K.Humanoid, 6, 5), (K.Apc, -3, 5), (K.Commando, 3, 6), (K.HeavyBot, 5, 7), (K.Artillery, -6, 5), (K.Gunship, 0, 8) }) w.Add(i, k, x + dx, y + dy); pos.Add(new((x + .5f) * 3, 0, (y + 3) * 3)); }
+            J.Adiantar(w.Tick + 2); foreach (var v in J.V.Values) if (v.E.D.IsUnit) v.Giro = .3f; J.Rodando = false; for (int i = 0; i < 4; i++) { var p = pos[i]; cam.LookAtFromPosition(p + new Vector3(4, 17, 27), p, Vector3.Up); cam.MakeCurrent(); J.Cam.Alvo = new(p.X, p.Z); await Quadros(5); Foto($"{pasta}/base-{n}{i}.png"); }
+        }
+    }
+    /// Tira do passo, de lado: passo:<pasta>[:qual]. Oito quadros seguidos com a câmera acompanhando.
+    async Task PassoLado(string[] a)
+    {
+        J.Abrir(new Partida(Partida.Comeco(1, 0, 0, [0, 6], 0, 0))); J.Espectador = true; J.Nev.Visible = false; J.Hud.EmJogo(); J.Hud.Visible = false; J.Cam.Livre = false; var w = J.W; var cam = new Camera3D { Near = .1f, Far = 400, Fov = 30 }; AddChild(cam);
+        foreach (var (n, k) in new[] { ("operario", K.Worker), ("soldado", K.Rifle), ("robo", K.Humanoid), ("cervo", K.Deer), ("lobo", K.Wolf), ("carga", K.Worker) })
+        {
+            if (a.Length > 2 && a[2] != n) continue; var e = w.Add(k is K.Deer or K.Wolf ? -1 : 0, k, 24, 74); if (n == "carga") { e.Carry = 10; } J.Adiantar(w.Tick + 1); J.Rodando = true; if (e.Owner >= 0) J.Fila.Add(new(0, Cmd.Move, e.Id, 40, 74)); else { e.HomeX = 40; e.HomeY = 74; e.Order = Order.Move; e.TX = 40; e.TY = 74; } var v = J.V[e.Id]; double t0 = Time.GetTicksMsec(); int i = 0; var o = new Image[8];
+            while (i < 8 && Time.GetTicksMsec() - t0 < 6000) { var p = v.Position + new Vector3(0, 1.25f, 0); cam.LookAtFromPosition(p + new Vector3(1.5f, .5f, 7.5f), p, Vector3.Up); cam.MakeCurrent(); J.Cam.Alvo = new(p.X, p.Z); await Quadros(1); if (Time.GetTicksMsec() - t0 > 1200 + i * 95) { var g = GetViewport().GetTexture().GetImage(); int h = g.GetHeight(), l = h * 3 / 4; o[i++] = g.GetRegion(new((g.GetWidth() - l) / 2, 0, l, h)); } }
+            if (i == 8) { int l = o[0].GetWidth(), h = o[0].GetHeight(); var t = Image.CreateEmpty(l * 8, h, false, o[0].GetFormat()); for (int q = 0; q < 8; q++) t.BlitRect(o[q], new(0, 0, l, h), new(l * q, 0)); t.SavePng($"{a[1]}/passo-{n}.png"); } e.Hp = 0;
+        }
     }
     /// Uma batalha pequena com a tela normal do jogo: vida, dano e arma à vista.
     async Task Combate(string pasta)

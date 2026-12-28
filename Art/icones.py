@@ -21,6 +21,8 @@ def uk(d,W,H):
     for a,b in(((0,0),(W,H)),((0,H),(W,0))): d.line((a,b),fill='white',width=int(H*.2)); d.line((a,b),fill=(200,16,46),width=int(H*.08))
     for w,c in((.32,'white'),(.19,(200,16,46))): d.rectangle((W/2-H*w/2,0,W/2+H*w/2,H),fill=c); d.rectangle((0,H/2-H*w/2,W,H/2+H*w/2),fill=c)
 for n,f in enumerate((br,us,cn,jp,v3((0,38,140),'white',(237,41,57)),ca,h3('white',(0,57,166),(213,43,30)),uk)): flag(n,f)
+def ia(d,W,H): d.rectangle((0,0,W,H),fill=(14,10,24)); [d.line((W*.5,H*.5,W*(.5+.44*math.cos(a)),H*(.5+.42*math.sin(a))),fill=(120,40,190),width=int(H*.03)) for a in [k*math.pi/4 for k in range(8)]]; d.ellipse((W/2-H*.3,H*.2,W/2+H*.3,H*.8),fill=(170,50,255)); d.ellipse((W/2-H*.2,H*.3,W/2+H*.2,H*.7),fill=(14,10,24)); d.ellipse((W/2-H*.1,H*.4,W/2+H*.1,H*.6),fill=(255,40,60))
+flag(8,ia); A=Image.new('RGB',(192,128*9)); [A.paste(Image.open(f'{O}/nacao{n}.png').resize((192,128),Image.LANCZOS),(0,128*n)) for n in range(9)]; A.save(O+'/../tex/bandeiras.png')
 def ico(n,f):
     i=Image.new('RGBA',(64*S,64*S)); d=ImageDraw.Draw(i); f(d,64*S); i.resize((64,64),Image.LANCZOS).save(f'{O}/{n}.png')
 def P(d,q,c,U): d.polygon([(x*U,y*U) for x,y in q],fill=c)

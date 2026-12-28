@@ -30,7 +30,7 @@ public static class Kit
     public static Material Mat(string n)
     {
         if (mats.TryGetValue(n, out var m)) return m;
-        if (n == "luz") return mats[n] = Shader("luz"); if (n == "vivo") return mats[n] = Vivo();
+        if (n == "luz") return mats[n] = Shader("luz"); if (n is "vivo" or "corpo") return mats[n] = Vivo(n);
         if (n == "uran") return mats[n] = new StandardMaterial3D { AlbedoColor = new(.12f, .4f, .08f), EmissionEnabled = true, Emission = new(.3f, 1, .15f), EmissionEnergyMultiplier = 1.6f, Roughness = .25f };
         if (n == "crystal") return mats[n] = new StandardMaterial3D { AlbedoColor = new(.45f, .68f, .82f), Metallic = .5f, Roughness = .12f, EmissionEnabled = true, Emission = new(.1f, .3f, .45f), EmissionEnergyMultiplier = .5f };
         if (n == "gold") return mats[n] = new StandardMaterial3D { AlbedoColor = new(.95f, .66f, .2f), Metallic = .85f, Roughness = .32f };
@@ -73,11 +73,39 @@ public static class Kit
     }
 
     /// Material único das unidades; a tabela vem do mesmo arquivo que gera os modelos.
-    static ShaderMaterial Vivo()
+    static ShaderMaterial Vivo(string sh)
     {
-        var x = Shader("vivo"); var l = Json.ParseString(System.Text.Encoding.UTF8.GetString(Bytes("models/materiais.json"))).AsGodotArray(); var t = new Vector4[5][]; for (int i = 0; i < 5; i++) t[i] = new Vector4[64];
+        var x = Shader(sh); var l = Json.ParseString(System.Text.Encoding.UTF8.GetString(Bytes("models/materiais.json"))).AsGodotArray(); var t = new Vector4[5][]; for (int i = 0; i < 5; i++) t[i] = new Vector4[64];
         for (int i = 0; i < l.Count; i++) { var v = l[i].AsGodotDictionary()["v"].AsGodotArray(); Vector3 T(int k) { var a = v[k].AsFloat32Array(); return new(a[0], a[1], a[2]); } float F(int k) => v[k].AsSingle(); Vector4 J(Vector3 a, float w) => new(a.X, a.Y, a.Z, w); t[0][i] = J(T(0), F(2)); t[1][i] = J(T(1), F(3)); t[2][i] = new(F(4), F(5), F(6), F(7)); t[3][i] = J(T(8), F(9)); t[4][i] = new(F(10), F(11), F(12), 0); }
-        foreach (var (k, i) in new[] { ("t_cor", 0), ("t_gasto", 1), ("t_uso", 2), ("t_camo", 3), ("t_extra", 4) }) x.SetShaderParameter(k, t[i]); x.SetShaderParameter("noise_t", Tex("ruido")); x.SetShaderParameter("nrm_t", Tex("painel_n")); x.SetShaderParameter("mask_t", Tex("painel_m")); return x;
+        foreach (var (k, i) in new[] { ("t_cor", 0), ("t_gasto", 1), ("t_uso", 2), ("t_camo", 3), ("t_extra", 4) }) x.SetShaderParameter(k, t[i]); foreach (var (k, n) in new[] { ("id_band", "bandeira"), ("id_nac2", "nacao2"), ("id_pele", "pele"), ("id_cabelo", "cabelo"), ("id_pelo", "pelagem") }) for (int i = 0; i < l.Count; i++) if (l[i].AsGodotDictionary()["n"].AsString() == n) x.SetShaderParameter(k, i);
+        x.SetShaderParameter("band_t", Bandeiras()); x.SetShaderParameter("noise_t", Tex("ruido")); x.SetShaderParameter("nrm_t", Tex("painel_n")); x.SetShaderParameter("mask_t", Tex("painel_m")); return x;
+    }
+    static Texture2DArray? bands; static Texture2DArray Bandeiras() { if (bands != null) return bands; var i = new Image(); i.LoadPngFromBuffer(Bytes("tex/bandeiras.png")); var l = new Godot.Collections.Array<Image>(); for (int k = 0; k < 9; k++) { var q = i.GetRegion(new(0, 128 * k, 192, 128)); q.GenerateMipmaps(); l.Add(q); } bands = new Texture2DArray(); bands.CreateFromImages(l); return bands; }
+    static ShaderMaterial? pano; static readonly Dictionary<(int, int), ArrayMesh> panos = new();
+    /// Bandeira de pano no mastro, com a base do mastro na origem.
+    public static MeshInstance3D Bandeira(Node pai, Vector3 p, float larg, float mastro)
+    {
+        if (pano == null) { pano = Shader("bandeira"); pano.SetShaderParameter("band_t", Bandeiras()); }
+        var k = ((int)(larg * 100), (int)(mastro * 100)); if (!panos.TryGetValue(k, out var m))
+        {
+            var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles); int nx = 14, ny = 5; float h = larg * .66f; void V(int i, int j) { st.SetNormal(Vector3.Back); st.SetUV(new((float)i / nx, (float)j / ny)); st.SetUV2(new(larg, 0)); st.AddVertex(new(0, mastro - .04f - h * j / ny, 0)); }
+            for (int i = 0; i < nx; i++) for (int j = 0; j < ny; j++) { V(i, j); V(i + 1, j); V(i + 1, j + 1); V(i, j); V(i + 1, j + 1); V(i, j + 1); }
+            float r = Mathf.Clamp(mastro * .008f, .008f, .05f); for (int i = 0; i < 6; i++) { float a = i * Mathf.Tau / 6, b = (i + 1) * Mathf.Tau / 6; void W(float t, float y) { var n = new Vector3(Mathf.Cos(t), 0, Mathf.Sin(t)); st.SetNormal(n); st.SetUV(default); st.SetUV2(new(0, 1)); st.AddVertex(n * r + Vector3.Up * y); } W(a, 0); W(b, mastro); W(b, 0); W(a, 0); W(a, mastro); W(b, mastro); }
+            m = panos[k] = st.Commit(); m.CustomAabb = new(new(-larg, 0, -larg), new(2 * larg, mastro + .2f, 2 * larg)); m.SurfaceSetMaterial(0, pano);
+        }
+        var x = new MeshInstance3D { Mesh = m, Position = p }; pai.AddChild(x); return x;
+    }
+    /// Corpo inteiro com ossos (NOME.corpo, feito por Art/escultura.py).
+    public sealed class Molde { public Mesh Mesh = null!; public Skin? Skin; public readonly List<string> Nomes = new(); public readonly List<Transform3D> Rest = new(); }
+    static readonly Dictionary<string, Molde> moldes = new();
+    public static Molde Corpo(string f)
+    {
+        if (moldes.TryGetValue(f, out var o)) return o; var b = Bytes($"models/{f}.corpo"); int p = 0; int I() { int v = BitConverter.ToInt32(b, p); p += 4; return v; } float F() { float v = BitConverter.ToSingle(b, p); p += 4; return v; } if (I() != 0x4F505243) throw new Exception($"corpo {f} inválido"); int nv = I(), ni = I(), nb = I(); o = new Molde();
+        for (int i = 0; i < nb; i++) { int l = I(); o.Nomes.Add(System.Text.Encoding.UTF8.GetString(b, p, l)); p += l; Vector3 V() => new(F(), F(), F()); o.Rest.Add(new Transform3D(new Basis(V(), V(), V()), V())); }
+        var d = new float[nv * 19]; Buffer.BlockCopy(b, p, d, 0, nv * 76); p += nv * 76; var ix = new int[ni]; Buffer.BlockCopy(b, p, ix, 0, ni * 4); Vector3[] vs = new Vector3[nv], ns = new Vector3[nv]; var uv = new Vector2[nv]; var co = new Color[nv]; float[] c0 = new float[nv * 3], c1 = new float[nv * 3], we = new float[nv * 4]; var bo = new int[nv * 4];
+        for (int i = 0; i < nv; i++) { int q = i * 19; vs[i] = new(d[q], d[q + 1], d[q + 2]); ns[i] = new Vector3(d[q + 3], d[q + 4], d[q + 5]).Normalized(); uv[i] = new(d[q + 6], d[q + 7]); co[i] = new(d[q + 8], d[q + 9], d[q + 10]); for (int k = 0; k < 3; k++) { c0[i * 3 + k] = d[q + k]; c1[i * 3 + k] = d[q + 3 + k]; } for (int k = 0; k < 4; k++) { bo[i * 4 + k] = (int)d[q + 11 + k]; we[i * 4 + k] = d[q + 15 + k] / 255f; } }
+        var a = new Godot.Collections.Array(); a.Resize((int)Mesh.ArrayType.Max); a[(int)Mesh.ArrayType.Vertex] = vs; a[(int)Mesh.ArrayType.Normal] = ns; a[(int)Mesh.ArrayType.TexUV] = uv; a[(int)Mesh.ArrayType.Color] = co; a[(int)Mesh.ArrayType.Custom0] = c0; a[(int)Mesh.ArrayType.Custom1] = c1; a[(int)Mesh.ArrayType.Index] = ix; if (nb > 0) { a[(int)Mesh.ArrayType.Bones] = bo; a[(int)Mesh.ArrayType.Weights] = we; o.Skin = new Skin(); for (int i = 0; i < nb; i++) o.Skin.AddBind(i, o.Rest[i].AffineInverse()); }
+        ulong fl = ((ulong)Mesh.ArrayCustomFormat.RgbFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift) | ((ulong)Mesh.ArrayCustomFormat.RgbFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift); var im = new ImporterMesh(); im.AddSurface(Mesh.PrimitiveType.Triangles, a, null, null, Mat("corpo"), f, fl); im.GenerateLods(25, 60, new Godot.Collections.Array()); o.Mesh = im.GetMesh(); return moldes[f] = o;
     }
 
     /// Peças do modelo pelo nome dado no Blender (corpo, arma, coxa…).

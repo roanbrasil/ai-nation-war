@@ -12,9 +12,11 @@ MV={ # nome: cor, cor gasta, metal, aspereza, desgaste, poeira, escala, relevo, 
  'caca':((.20,.215,.235),(.13,.135,.145),.25,.44,.10,.02,.4,.35,(.145,.158,.175),.6,.03,0,0),'nacao':((.5,.5,.5),(.12,.12,.13),.15,.42,.18,.1,.8,.2,(0,0,0),0,.88,0,0),'luzn':((.5,.5,.5),(.5,.5,.5),0,.3,0,0,1,0,(0,0,0),0,.92,1.6,0),
  'verm':((1,.06,.03),(1,.06,.03),0,.3,0,0,1,0,(0,0,0),0,0,2.6,0),'farol':((1,.86,.62),(1,.86,.62),0,.2,0,0,1,0,(0,0,0),0,0,1.7,0),'fogo':((1,.35,.08),(1,.35,.08),0,.4,0,0,1,0,(0,0,0),0,0,1.6,0),'branco':((.7,.7,.69),(.4,.4,.4),0,.5,.12,.1,1,.2,(0,0,0),0,0,0,0),
  'pelo':((.27,.155,.075),(.19,.105,.05),0,.95,.3,.05,2.4,.7,(.34,.215,.12),.6,0,0,1),'pelo2':((.075,.058,.045),(.04,.032,.026),0,.95,.3,.05,2.4,.9,(.12,.09,.065),.5,0,0,1),'pelo3':((.17,.165,.16),(.08,.078,.075),0,.95,.3,.05,2.4,.8,(.28,.26,.235),.6,0,0,1),'clarop':((.5,.42,.32),(.4,.32,.23),0,.95,.2,.05,2.4,.6,(.55,.48,.38),.5,0,0,1),
- 'chifre':((.33,.25,.16),(.2,.15,.09),0,.7,.3,.05,2,.5,(0,0,0),0,0,0,0),'pau':((.25,.145,.065),(.16,.09,.04),0,.75,.3,.1,2,.4,(0,0,0),0,0,0,0),'ferrug':((.19,.09,.045),(.09,.045,.025),.3,.8,.6,.3,.9,.5,(0,0,0),0,0,0,0),'saco':((.21,.175,.115),(.14,.11,.07),0,.95,.3,.25,1.8,.5,(.16,.13,.085),.5,0,0,1)}
+ 'chifre':((.33,.25,.16),(.2,.15,.09),0,.7,.3,.05,2,.5,(0,0,0),0,0,0,0),'pau':((.25,.145,.065),(.16,.09,.04),0,.75,.3,.1,2,.4,(0,0,0),0,0,0,0),'ferrug':((.19,.09,.045),(.09,.045,.025),.3,.8,.6,.3,.9,.5,(0,0,0),0,0,0,0),'bandeira':((.5,.5,.5),(.3,.3,.3),0,.8,.1,.05,2,.1,(0,0,0),0,0,0,0),'nacao2':((.5,.5,.5),(.12,.12,.13),.15,.45,.18,.1,.8,.2,(0,0,0),0,0,0,0),'pelagem':((.5,.5,.5),(.4,.4,.4),0,.9,.15,.03,2.4,0,(0,0,0),0,0,0,0),'cabelo':((.045,.028,.018),(.03,.02,.014),0,.72,.2,0,2.4,0,(0,0,0),0,0,0,0),'olho':((.62,.60,.57),(.6,.58,.55),0,.12,0,0,1,0,(0,0,0),0,0,0,0),
+ 'cromo':((.30,.31,.33),(.12,.11,.10),.95,.26,.35,.05,1.6,.25,(0,0,0),0,0,0,0),'brasa':((1,.04,.02),(1,.04,.02),0,.3,0,0,1,0,(0,0,0),0,0,4.0,0),'titanio':((.115,.12,.13),(.30,.30,.31),.75,.36,.22,.05,1.2,.2,(0,0,0),0,0,0,0),'negro':((.012,.013,.015),(.05,.05,.055),.1,.16,.05,.03,1,.05,(0,0,0),0,0,0,0),
+ 'saco':((.21,.175,.115),(.14,.11,.07),0,.95,.3,.25,1.8,.5,(.16,.13,.085),.5,0,0,1)}
 MVI=list(MV); json.dump([dict(n=k,v=[x if not isinstance(x,tuple) else list(x) for x in v]) for k,v in MV.items()],open(OUT+'/materiais.json','w'))
-for k,v in MV.items(): COL[k]=(.1,.5,.9) if k in('nacao','luzn') else v[0]
+for k,v in MV.items(): COL[k]=(.1,.5,.9) if k in('nacao','luzn') else (.75,.75,.75) if k in('nacao2','bandeira') else v[0]
 VIVOS=set(); POSE={}
 def viva(f,*ps):
     for o in FILES.pop(f,[]): bpy.data.objects.remove(o)
@@ -64,6 +66,18 @@ def planta(s,pts,z0,z1,mat,k=.85,bev=.04,p=(0,0,0),r=(0,0,0),dy=0):   # chapa: p
     b=bmesh.new(); A=[b.verts.new((x,y,z0)) for x,y in pts]; B=[b.verts.new((x*k,y*k+dy,z1)) for x,y in pts]; m=len(pts); b.faces.new(A[::-1]); b.faces.new(B)
     for i in range(m): b.faces.new((A[i],A[(i+1)%m],B[(i+1)%m],B[i]))
     bmesh.ops.recalc_face_normals(b,faces=b.faces); return s.put(b,mat,p,r,bev,False)
+def band(s,p,w,r=(0,0,0),h=None,e=.004):   # bandeira da nação colada: placa fina virada para -Y; u e v de cada canto vão na cor
+    h=h or w*2/3; n0=len(s.b.faces); T=s.X@_T(p,r); s.box(p,(w,e,h),'bandeira',r,0); s.b.faces.ensure_lookup_table(); I=T.inverted()
+    for f in s.b.faces[n0:]:
+        for l in f.loops: q=I@l.vert.co; l[s.c]=(1 if q.x>0 else 0,0,0 if q.z>0 else 1,1)
+    return s
+def cola(s,p,d,w,up=(0,0,1)):   # acha a chapa por um raio e cola a bandeira rente a ela
+    from mathutils.bvhtree import BVHTree
+    s.b.normal_update(); d=V3(d).normalized(); h,n,_,_=BVHTree.FromBMesh(s.b).ray_cast(V3(p),d)
+    if h is None: print('SEM CHAPA',s.n,p); return s
+    if n.dot(d)>0: n=-n
+    if n.dot(-d)<.6: n=-d
+    u=V3(up); u=(u-n*u.dot(n)).normalized(); y=-n; x=y.cross(u); R=Matrix((x,y,u)).transposed(); a=.075 if d.z<-.9 and w>.35 else .016; return band(s,h+n*(a*.5+.004),w,R,e=a)
 def meia(pts): return pts+[(-x,y) for x,y in pts[::-1] if abs(x)>1e-6]
 def asa(s,a,ca,b,cb,esp,mat,up=(0,0,1)):   # asa: bordo de ataque raiz/ponta, cordas, espessura
     a,b=V3(a),V3(b); up=V3(up); R=[]

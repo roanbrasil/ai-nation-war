@@ -52,7 +52,7 @@ class P:
             a,b_=random.uniform(.06,.22),random.uniform(.06,.25); s.box((p[0]+random.uniform(-w,w)/2,p[1]+random.uniform(-d,d)/2,p[2]+h/3),(a,b_,random.uniform(.4,1)*h),random.choice([m,'plate','dark']),bev=.01)
         return s
     def done(s):
-        if s.n!='arvore' or len(s.b.faces)<1900: bmesh.ops.recalc_face_normals(s.b,faces=s.b.faces)
+        if s.n!='arvore' or len(s.b.faces)<700: bmesh.ops.recalc_face_normals(s.b,faces=s.b.faces)
         me=bpy.data.meshes.new(s.n); s.b.to_mesh(me); s.b.free(); o=bpy.data.objects.new(s.n,me); C.objects.link(o)
         for m in s.m: me.materials.append(M(m))
         w=o.modifiers.new('w','WEIGHTED_NORMAL'); w.keep_sharp=False; w.weight=80; return o
@@ -61,7 +61,7 @@ def save(f,*ps): FILES[f]=[p.done() for p in ps]
 pi=math.pi; H=pi/2
 def rnd(a): return random.uniform(-a,a)
 import os
-DIR=os.path.dirname(os.path.abspath(__file__)); exec(open(DIR+'/organico.py').read())
+COL['vivo']=(.5,.5,.5); DIR=os.path.dirname(os.path.abspath(__file__)); exec(open(DIR+'/organico.py').read())
 
 # ---------- Soberanos ----------
 def leg(L1,L2,k,tag=''):
@@ -379,8 +379,20 @@ b=P('base'); [b.box((q*s,p*s2,.9),(.14,.14,1.8),'yellow',bev=.01) for q,p in((.4
 # ---------- natureza ----------
 random.seed(8)
 for i in range(2):
-    b=P('arvore'); h=random.uniform(4.6,5.6); b.rod((0,0,0),(rnd(.1),rnd(.1),h*.9),.17,'bark',.04,8)
-    [b.at((0,0,h*(.24+.105*k)),(rnd(.05),rnd(.05),k*.9)) and [b.box((math.cos(t)*.55*(1.55-.2*k),math.sin(t)*.55*(1.55-.2*k),-.12),(1.25*(1.55-.2*k),.62*(1.55-.2*k)*.8,.16),'leaf' if (j+k)%3 else 'leaf2',(0,.38+rnd(.1),t),0,.35,.25) for j,t in enumerate([q*2*pi/9+k*.35 for q in range(9)])] for k in range(7)]; b.at(); b.cyl((0,0,h*.97),.2,.9,'leaf',n=7,r2=.02,bev=0)
+    b=P('arvore'); _st=random.getstate(); random.seed(11+i); h=5.6+i*.9; cano(b,[(0,0,-.1),(rnd(.04),rnd(.04),h*.45),(0,0,h)],[.19,.11,.012],'bark',7,2)      # galhos caídos em andares irregulares, com agulhas em leque
+    def folha(q,mat):
+        bm=bmesh.new(); bm.faces.new([bm.verts.new(x) for x in q]); b.put(bm,mat,(0,0,0),(0,0,0),0,False)
+    na=15+2*i
+    for k in range(na):
+        f=k/(na-1); z=h*(.13+.84*f); R=(1.45+.15*i)*(1-f)**.80+.10; m=max(4,int(9-5*f))
+        for j in range(m):
+            t=2*pi*j/m+k*1.9+rnd(.22); r=R*random.uniform(.78,1.12); u=Vector((math.cos(t),math.sin(t),0)); l=Vector((-u.y,u.x,0)); z0=z+rnd(.07); P0=Vector((0,0,z0)); cur=lambda s_: P0+u*r*s_+Vector((0,0,1))*r*(-.16*s_-.34*s_*s_+.18*s_**4)
+            n=max(3,int(3+5*r/1.5))
+            for q in range(n):
+                s_=(q+.35)/n; c=cur(s_); d=(cur(min(1,s_+.08))-c).normalized(); w=r*(.40*(1-s_)+.13)*random.uniform(.85,1.2); mt='leaf' if random.random()<.70 else 'leaf2'
+                for sg in(-1,1): tip=c+d*w*.75+l*sg*w-Vector((0,0,w*random.uniform(.18,.42))); a2=c-d*w*.20; b2=c+d*w*.42; folha([a2,b2,tip] if sg>0 else [b2,a2,tip],mt)
+            e2=cur(1); folha([e2-l*.05,e2+l*.05,e2+u*.17-Vector((0,0,.05))],'leaf2')
+    random.setstate(_st)
     save(f'arvore{i}',b)
 b=P('arvore'); _st=random.getstate(); random.seed(3); cano(b,[(0,0,-.1),(.03,.0,.5),(.12,.05,1.4),(.06,.02,2.3),(.10,0,3.2)],[.26,.17,.14,.11,.05],'bark',9); copas=[]      # tronco torto, galhos e folhas soltas em tufos
 for k in range(11): t=k*2.4+.3; z=1.35+k*.17; R=1.30-.045*k*(k>5)-(.0 if k<8 else .35); q=(.1+R*math.cos(t),R*math.sin(t),z+.75+rnd(.15)); cano(b,[(.09,.03,z),(.1+R*.5*math.cos(t),R*.5*math.sin(t),z+.30),q],[.06,.04,.018],'bark',6,2); copas.append((q,random.uniform(.62,.86)))
@@ -424,17 +436,18 @@ b=P('poste'); b.rod((0,0,0),(.1,0,4.6),.09,'plate',.06); b.rod((.1,0,4.6),(1.3,0
 b=P('barreira'); b.box((0,0,.45),(2.2,.6,.9),'conc',bev=.06,ty=.4); b.box((.2,-.24,.55),(1.4,.04,.16),'orange',(-.22,0,0),0); save('barreira',b)
 for i in range(3): b=P('pedra'); bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=1,radius=.5); [setattr(v,'co',v.co*random.uniform(.65,1.15)) for v in bm.verts]; bmesh.ops.scale(bm,vec=(1,1,.6),verts=bm.verts); b.put(bm,'conc',(0,0,.1),(0,0,0),.03,False); save(f'pedra{i}',b)
 
-for q in('gente','maquinas'): exec(open(f'{DIR}/{q}.py').read())
+for q in('gente','maquinas','escultura','pessoas','bichos','androides'): exec(open(f'{DIR}/{q}.py').read())
 
 def unico(o):       # exporta com um só material; o tipo de cada face vai no UV
     me=o.data; ids=[MVI.index(m.name) if m.name in MV else 0 for m in me.materials]; uv=me.uv_layers.new(name='UVMap'); mi=[p.material_index for p in me.polygons]
     for p in me.polygons:
-        for l in p.loop_indices: uv.data[l].uv=((ids[p.material_index]+.5)/64,.5)
+        for l in p.loop_indices: c=me.color_attributes[0].data[l].color; b=ids[p.material_index]; uv.data[l].uv=((b+.02+.96*c[0])/64,c[2]) if MVI[b]=='bandeira' else ((b+.5)/64,.5)
     ms=list(me.materials); me.materials.clear(); me.materials.append(M('vivo')); return lambda: (me.materials.clear(),[me.materials.append(m) for m in ms],[setattr(p,'material_index',i) for p,i in zip(me.polygons,mi)])
-COL['vivo']=(.5,.5,.5)
 SO=os.environ.get('SO','').split()
 for f,os_ in FILES.items():
     if SO and f not in SO: continue
+    if f in CORPOS: os_=[o for o in os_ if o.name.split('.')[0] not in('tronco','cabeca','braco','ante','coxa','canela','pe','corpo','refem')]
+    if not os_: continue
     volta=[unico(o) for o in os_] if f in VIVOS else []
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in os_]
     bpy.ops.export_scene.gltf(filepath=f'{OUT}/{f}.glb',use_selection=True,export_apply=True,export_vertex_color='ACTIVE',export_texcoords=f in VIVOS,export_animations=False,export_yup=True)
@@ -449,9 +462,13 @@ if PRE:
     H1={'caminhante':2.25,'cerco':2.75}
     POS=json.load(open(PRE+'/pose.json'))
     for f in ord_:
-        ps=[]; 
+        ps=[]
+        if f in CORPOS and f in POSE: ps.append(CORPOS[f].objeto(getattr(CORPOS[f],"fixo",None) or (pose_para(f) if "tronco" in POSE[f] else {})))
+        if f=="moto": ps.append(CORPOS["soldado"].objeto(CORPOS["soldado"].piloto))
         for o in FILES[f]:
-            nm=o.name.split('.')[0]; PM=POSE.get(f,{}).get(nm)
+            nm=o.name.split('.')[0]
+            if f in CORPOS and nm in('tronco','cabeca','braco','ante','coxa','canela','pe','corpo','refem'): continue
+            PM=POSE.get(f,{}).get(nm)
             if PM is not None:
                 for i,q in enumerate(PM):
                     x=o if i==0 else o.copy()
@@ -463,6 +480,6 @@ if PRE:
                 x=o if i==0 else o.copy(); 
                 if i: C.objects.link(x)
                 x.location=q[:3]; x.rotation_euler=(q[3] if len(q)>3 else 0,0,0); ps.append(x)
-        bpy.context.view_layer.update(); P3=[x.matrix_world@Vector(v) for x in ps for v in x.bound_box]; mn=Vector([min(p[i] for p in P3) for i in range(3)]); mx=Vector([max(p[i] for p in P3) for i in range(3)]); m=(mn+mx)/2; d=Vector((-.75,-1,.62)).normalized(); co.location=m+d*60; co.rotation_euler=(-d).to_track_quat('-Z','Y').to_euler(); q=co.rotation_euler.to_quaternion().inverted(); E=[q@(p-m) for p in P3]; c.ortho_scale=1.06*2*max(max(abs(e.x),abs(e.y)) for e in E)
+        bpy.context.view_layer.update(); P3=[x.matrix_world@Vector(v) for x in ps for v in x.bound_box]; mn=Vector([min(p[i] for p in P3) for i in range(3)]); mx=Vector([max(p[i] for p in P3) for i in range(3)]); m=(mn+mx)/2; d=Vector(eval(os.environ.get('LADO3','(-.75,-1,.62)'))).normalized(); co.location=m+d*60; co.rotation_euler=(-d).to_track_quat('-Z','Y').to_euler(); q=co.rotation_euler.to_quaternion().inverted(); E=[q@(p-m) for p in P3]; c.ortho_scale=1.06*2*max(max(abs(e.x),abs(e.y)) for e in E)
         S.render.filepath=f'{PRE}/{f}.png'; bpy.ops.render.render(write_still=True)
         for x in ps: x.matrix_world=Matrix.Translation((0,0,-500))

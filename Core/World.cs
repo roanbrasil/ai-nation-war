@@ -292,7 +292,7 @@ namespace Cinzas.Core
             if (a.T == K.Boar && a.LastFoe != 0) { a.Target = a.LastFoe; a.LastFoe = 0; a.Order = Order.Attack; }
             if (a.T == K.Wolf && a.Order != Order.Attack && (Tick + a.Id) % 5 == 0) { Entity? v = null; long bd = long.MaxValue; Near(a, 5, o => { if (o.Owner >= 0 && o.D.Layer == Layer.Ground && Dist2(a, o) < bd) { bd = Dist2(a, o); v = o; } }); if (v == null && a.LastFoe != 0) v = Get(a.LastFoe); if (v != null) Set(a, Order.Attack, v); }
             if (a.Order == Order.Attack) { var t = Get(a.Target); if (t == null || t.Inside != 0 || t.D.IsBuilding || t.D.Layer != Layer.Ground || Math.Abs(a.Cx - a.HomeX) + Math.Abs(a.Cy - a.HomeY) > 14) { a.Order = Order.Move; a.TX = a.HomeX; a.TY = a.HomeY; a.LastFoe = 0; } else Fire(a, t); return; }
-            if (a.Order == Order.Move) { if (Go(a, a.TX, a.TY, 1, a.T == K.Deer ? 100 : 60)) a.Order = Order.Idle; return; }
+            if (a.Order == Order.Move) { if (Go(a, a.TX, a.TY, 1, a.T == K.Deer ? (a.LastFoe != 0 ? 110 : 42) : a.LastFoe != 0 ? 80 : 45)) a.Order = Order.Idle; return; }
             if ((Tick * 7 + a.Id * 131) % 150 == 0) { int h = Tick * 31 + a.Id * 17; a.TX = Clamp(a.HomeX + h % 5 - 2, Map.W); a.TY = Clamp(a.HomeY + h / 5 % 5 - 2, Map.H); a.Order = Order.Move; }
         }
         static int Clamp(int v, int m) => v < 1 ? 1 : v > m - 2 ? m - 2 : v;

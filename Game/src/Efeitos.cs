@@ -87,7 +87,7 @@ public partial class Efeitos : Node3D
         var part = Kit.Model("sucata"); int qt = lado < 5 ? 1 : lado < 8 ? 3 : 5; for (int i = 0; i < qt; i++) { float ang = i * 2.4f + GD.Randf(), r = i == 0 ? 0 : lado * .3f; var p = centro + new Vector3(Mathf.Cos(ang) * r, -.1f, Mathf.Sin(ang) * r); p.Y = Terreno.Altura(p.X, p.Z) - .1f; float esc = lado * (qt == 1 ? .3f : .22f) * (.8f + GD.Randf() * .4f); foreach (var (_, mesh) in part) { var n = new MeshInstance3D { Mesh = mesh, Position = p, Basis = Basis.FromEuler(new(0, ang, 0)).Scaled(Vector3.One * esc) }; n.SetInstanceShaderParameter("burn", .55f); var b = p; Viver(n, 45, k => n.Position = b + Vector3.Down * (Mathf.Max(0, .03f - k) * 60 + Mathf.Max(0, k - .9f) * 25)); } }
         Poeira(centro, lado * .6f); Poeira(centro + Vector3.Up * 2, lado * .8f);
     }
-    public void Cair(Node3D corpo) { var b = corpo.Basis; corpo.GetParent()?.RemoveChild(corpo); float lado = GD.Randf() < .5f ? 1 : -1; Viver(corpo, 14, k => { float t = k * 14; corpo.Basis = b * Basis.FromEuler(new(-Mathf.Pi / 2 * Mathf.Min(1, t * t * 5), 0, lado * .3f * Mathf.Min(1, t * 2))); if (t > 11) corpo.Position += Vector3.Down * .004f; }); }
+    public void Cair(Node3D corpo) { var b = corpo.Basis; corpo.GetParent()?.RemoveChild(corpo); float lado = GD.Randf() < .5f ? 1 : -1; Viver(corpo, 14, k => { float t = k * 14; if (t < 1.4f && corpo is Visao vi) vi.Caido(Mathf.Min(1, t / .75f)); corpo.Basis = b * Basis.FromEuler(new(-Mathf.Pi / 2 * Mathf.Min(1, t * t * 5), 0, lado * .3f * Mathf.Min(1, t * 2))); if (t > 11) corpo.Position += Vector3.Down * .004f; }); }
 
     public override void _Process(double dt)
     {

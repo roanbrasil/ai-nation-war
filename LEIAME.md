@@ -25,6 +25,10 @@ Para jogar: atalho "AI Nation WAR" na área de trabalho, ou `./jogar.sh`. A ajud
 - Gerar pacotes: `./empacotar.sh linux windows mac servidor`. Exige os modelos de exportação do Godot 4.8 .NET; Android exige também o SDK, e iPhone exige um Mac com Xcode.
 - Refazer a arte, dentro de `Art/`: `python3 texturas.py ../Game/tex`, `python3 sons.py ../Game/snd`, `blender -b -P modelos.py -- ../Game/models ../Game/ico`
   - `organico.py` tem as ferramentas de forma, `gente.py` pessoas, robôs e animais, `maquinas.py` veículos, aeronaves e navios
+  - Pessoas (`pessoas.py`), animais (`bichos.py`) e humanoides (`androides.py`) são esculpidos por `escultura.py` e saem em `.corpo`: pele contínua com ossos. O andar é calculado em `Game/src/Visao.cs` (`Andar` e `Correr`)
+  - Os números dos materiais mudam quando a lista de `organico.py` muda: refaça todos os modelos nesse caso
+  - Bandeiras e cores dos países: `python3 icones.py` gera `Game/tex/bandeiras.png`; as cores ficam em `paleta`, no `Visao.cs`
+  - Fotos para conferir: `passo:<pasta>` (quadros do andar), `bases:<pasta>` (uma base por país), `perto:<pasta>`
   - Só alguns modelos: `SO="tanque lancha" blender ...`; só alguns ícones: acrescente os nomes no fim
 
 Comparação com outros jogos: `COMPARACAO.md`.

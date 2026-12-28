@@ -19,3 +19,10 @@ lights_and_shadows/directional_shadow/size=4096
 limits/global_shader_variables/buffer_size=524288
 textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method.mobile="mobile"
+
+[shader_globals]
+
+vento_dir={
+"type": "vec2",
+"value": Vector2(0.86, 0.5)
+}
