@@ -8,3 +8,4 @@ Game/dados/
 Game/override.cfg
 __pycache__/
 *.blend1
+env.local.sh

@@ -12,7 +12,7 @@ Para jogar: atalho "AI Nation WAR" na área de trabalho, ou `./jogar.sh`. A ajud
 | `Sim/` | Partidas automáticas para medir equilíbrio |
 | `Tests/` | Testes das regras |
 
-`env.sh` aponta para o Godot e o .NET 10 em `/mnt/flamengo/tools`.
+`env.sh` usa o `godot` e o `dotnet` do PATH. Para usar outra pasta, crie `env.local.sh` (fora do git) como explicado nele. O mini jogo do artigo fica em `tutorial/`.
 
 - Compilar: `. env.sh; cd Game; dotnet build`
 - Servidor: `. env.sh; dotnet run --project Server -- 7777`. Fora da rede de casa, a porta 7777 (TCP) precisa estar aberta para quem entra.
