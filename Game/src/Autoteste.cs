@@ -9,7 +9,7 @@ public partial class Autoteste : Node
     void Foto(string f) { GetViewport().GetTexture().GetImage().SavePng(f); GD.Print($"foto {f} tick {J.P?.W.Tick}"); }
     async Task Rodar()
     {
-        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "catalogo": Catalogo(); break; case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "bases": await Bases(a[1]); break; case "passo": await PassoLado(a); break; case "combate": await Combate(a[1]); break; case "conserto": await Conserto(a[1]); break; case "vida": await Vida(a[1]); break; case "eras": await Eras(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
+        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "catalogo": Catalogo(); break; case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "bases": await Bases(a[1]); break; case "passo": await PassoLado(a); break; case "combate": await Combate(a[1]); break; case "conserto": await Conserto(a[1]); break; case "vida": await Vida(a[1]); break; case "defesa": await Defesa(a[1]); break; case "eras": await Eras(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
         GD.Print("FIM"); GetTree().Quit(falhas > 0 ? 1 : 0);
     }
     void Catalogo()
@@ -110,6 +110,23 @@ public partial class Autoteste : Node
         Ok(J.V[termica.Id].Soprando, "termelétrica com óleo solta fumaça"); Ok(robo.Queue.Count > 0 && J.V[robo.Id].Soprando, "robótica produzindo solda"); Ok(J.V[robo.Id].Gesto != g0, "braços trabalham"); Ok(fab.Queue.Count > 0 && J.V[fab.Id].Soprando, "fábrica produzindo solda"); Ok(J.V[poco.Id].Soprando, "poço com chama de alívio");
         await Olhar(refino, 62, "vida1"); await Olhar(robo, 26, "vida2"); await Olhar(termica, 32, "vida3"); await Olhar(poco, 30, "vida4"); await Olhar(fab, 24, "vida5"); await Olhar(w.Builds.First(q => q.T == K.Cyber && q.Owner == 0), 26, "vida6");
     }
+    /// Energia e defesa de perto: painéis, eólica, firewall e uma linha de muro com quina, ponta e portão.
+    async Task Defesa(string pasta)
+    {
+        J.Local(0, 0, 1, 0, 7); await Ticks(3); var w = J.W; var b = J.Base!; int s = b.Cy > w.Map.H / 2 ? -1 : 1, l = b.Cx > w.Map.W / 2 ? -1 : 1;
+        Entity Por(K k, int x, int y) => w.Add(0, k, b.Cx + x * l, b.Cy + y * s);
+        var solar = Por(K.Solar, 6, 0); Por(K.Solar, 6, 2); var vento = Por(K.Wind, 9, 1); var fw = Por(K.Firewall, 6, 5); Entity gate = null!, quina = null!; for (int x = -4; x <= 4; x++) { if (x == 0) gate = Por(K.Gate, x, 9); else if (x == 4) quina = Por(K.Wall, x, 9); else Por(K.Wall, x, 9); } for (int y = 10; y <= 12; y++) Por(K.Wall, 4, y); var so = Por(K.Rifle, 1, 12);
+        J.Hud.EmJogo(); J.Nev.Ligada = false; J.Cam.Livre = false; await Ticks(25); await Quadros(12);
+        async Task Olhar(Entity e, float z, string f) { J.Cam.Alvo = J.V[e.Id].Pos; J.Cam.Zoom = z; J.Cam.Pular(); await Quadros(6); Foto($"{pasta}/{f}.png"); }
+        int Pecas(Entity e) => J.V[e.Id].FindChildren("*", "MeshInstance3D", true, false).Count; Ok(Pecas(quina) > 0 && Pecas(gate) > 1, "muro e portão têm peças"); Ok(Kit.Ico("firewall") != null && Kit.Ico("muro") != null, "ícones de defesa");
+        await Olhar(solar, 20, "solar"); await Olhar(vento, 34, "eolica"); await Olhar(fw, 20, "firewall"); await Olhar(gate, 20, "portao"); await Olhar(quina, 20, "quina"); await Olhar(gate, 46, "geral");
+        so.X = gate.X; so.Y = gate.Y + 1200 * s; await Ticks(20); await Olhar(gate, 20, "portao_aberto"); so.Y = gate.Y + 6000 * s; await Ticks(12);
+        for (int e = 0; e < 4; e++) // a muralha acompanha a era
+        {
+            J.Meu.Era = e; var t0 = Time.GetTicksMsec(); await Ticks(2); while ((J.V[quina.Id].EraVista != e || J.V[gate.Id].EraVista != e || J.V[quina.Id].Trocando || J.V[gate.Id].Trocando || Time.GetTicksMsec() - t0 < 6000) && Time.GetTicksMsec() - t0 < 15000) await Quadros(1);
+            Ok(J.V[quina.Id].Modelo == new[] { "muro_e0", "muro_e1", "muro", "muro_e3" }[e] && J.V[gate.Id].Modelo == new[] { "portao_e0", "portao_e1", "portao", "portao_e3" }[e], $"muralha na {Defs.EraNames[e]}"); await Olhar(gate, 20, $"muralha{e}"); await Olhar(quina, 20, $"quina{e}");
+        }
+    }
     async Task Eras(string pasta)
     {
         var tropa = new List<Entity>(); J.Local(0, 0, 1, 0, 7); await Ticks(3); var w = J.W; var b = J.Base!; var ini = w.Builds.First(q => q.T == K.Hq && q.Owner == 1); int s = b.Cy > w.Map.H / 2 ? -1 : 1, l = b.Cx > w.Map.W / 2 ? -1 : 1;
@@ -124,7 +141,7 @@ public partial class Autoteste : Node
             Ok(J.V.Values.Where(v => v.E.Owner == 0 && Visao.Evolui(v.E.T)).All(v => v.EraVista == e && !v.Trocando), $"construções e tropas chegaram à {Defs.EraNames[e]}"); await Retrato(e); Ok(J.V[ini.Id].EraVista == 0, "a base inimiga não muda aos olhos de quem não a vê");
         }
         w.Add(0, K.Scout, ini.Cx + 5, ini.Cy + 5); await Ticks(12); await Quadros(4); Ok(J.V[ini.Id].EraVista == 3 || J.V[ini.Id].Trocando, "vista de perto, a base inimiga mostra a era certa");
-        foreach (var k in new[] { K.Hq, K.House, K.Depot, K.Farm, K.Barracks, K.Turret, K.Worker, K.Rifle, K.Rocket, K.Sniper, K.Medic, K.Commando }) for (int e = 0; e < 4; e++) { w.P[0].Era = e; Ok(Kit.Ico(Visao.Icone(w, k, 0)) != null, $"ícone de {k} na era {e}"); }
+        foreach (var k in new[] { K.Hq, K.House, K.Depot, K.Farm, K.Barracks, K.Turret, K.Wall, K.Gate, K.Worker, K.Rifle, K.Rocket, K.Sniper, K.Medic, K.Commando }) for (int e = 0; e < 4; e++) { w.P[0].Era = e; Ok(Kit.Ico(Visao.Icone(w, k, 0)) != null, $"ícone de {k} na era {e}"); }
     }
     async Task Menus(string pasta) { J.AbrirVitrine(); await Quadros(3); Foto($"{pasta}/menu.png"); J.Hud.Nova(); await Quadros(2); Foto($"{pasta}/nova.png"); J.Hud.Online(); await Quadros(2); Foto($"{pasta}/online.png"); }
     async Task Fps(int t)
@@ -133,6 +150,11 @@ public partial class Autoteste : Node
         // tempo de processador por linha de execução: não muda quando outros programas disputam a máquina
         static Dictionary<string, long> Linhas() { var r = new Dictionary<string, long>(); foreach (var d in System.IO.Directory.GetDirectories("/proc/self/task")) try { var x = System.IO.File.ReadAllText(d + "/schedstat").Split(' '); r[System.IO.Path.GetFileName(d) + " " + System.IO.File.ReadAllText(d + "/comm").Trim()] = long.Parse(x[0]); } catch (Exception) { } return r; }
         async Task Mede(string n) { await Quadros(20); J.TRegras = J.TSinc = J.TAnim = J.TResto = J.THud = 0; int t0 = J.W.Tick; var antes = Linhas(); int k = 0; double cpu = 0, gpu = 0, pr = 0; var q = new List<double>(); ulong u = Time.GetTicksUsec(), fim = u + 2_500_000; while (Time.GetTicksUsec() < fim) { await Quadros(1); ulong x = Time.GetTicksUsec(); q.Add((x - u) / 1000.0); u = x; k++; cpu += RenderingServer.ViewportGetMeasuredRenderTimeCpu(rid); gpu += RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid); pr += Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000; } var dep = Linhas(); GD.Print($"   cpu/quadro {n}: " + string.Join(", ", dep.Select(x => (x.Key, V: (x.Value - antes.GetValueOrDefault(x.Key)) / 1e6 / k)).OrderByDescending(x => x.V).Take(5).Select(x => $"{x.Key} {x.V:F1} ms")) + $"; regras {J.TRegras / k:F1} ({J.TRegras / Math.Max(1, J.W.Tick - t0):F1} por tick), tela do tick {J.TSinc / k:F1}, animação {J.TAnim / k:F1}, resto {J.TResto / k:F1}, painel {J.THud / k:F1}"); q.Sort(); GD.Print($"quadros/s {1000 / q.Average():F0} {n}: 1% piores {1000 / q[^(k / 100 + 1)]:F0}, processo {pr / k:F1} ms, desenho cpu {cpu / k:F1} ms, placa {gpu / k:F1} ms, chamadas {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}, objetos {Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame)}, tri {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame):N0}"); }
+        if (OS.GetEnvironment("AINW_MURO") == "1") // custo de uma muralha de 100 lances na tela, era por era
+        {
+            var hq = J.W.Builds.First(b => b.T == K.Hq); int lado = hq.Owner; J.Cam.Zoom = 80; J.Cam.Pular(); var mu = new List<Entity>(); for (int y = -9; y <= 9 && mu.Count < 100; y += 3) for (int x = -9; x <= 9 && mu.Count < 100; x++) mu.Add(J.W.Add(lado, K.Wall, hq.Cx + x, hq.Cy + y));
+            await Quadros(30); J.Rodando = false; foreach (var m in mu) J.V[m.Id].Visible = false; await Mede("sem muralha"); for (int e = 0; e < 4; e++) { foreach (var m in mu) { J.V[m.Id].Evoluir(e); J.V[m.Id].Visible = true; } await Mede($"{mu.Count} lances na era {e}"); } return;
+        }
         if (OS.GetEnvironment("AINW_FUMO") == "1") { J.Cam.Zoom = 80; J.Cam.Pular(); GD.Print($"prédios soprando: {J.V.Values.Count(v => v.Soprando)}"); for (int i = 0; i < 6; i++) { Visao.SemSopro = i % 2 == 1; await Quadros(20); GD.Print($"soprando agora: {J.V.Values.Count(v => v.Soprando)}"); await Mede(Visao.SemSopro ? "sem fumaça" : "com fumaça"); } return; }
         foreach (float z in new[] { 34f, 80f }) { J.Cam.Zoom = z; J.Cam.Pular(); await Mede($"zoom {z}"); } J.Rodando = false; await Mede("regras paradas"); J.Hud.Visible = false; await Mede("sem painéis"); J.SetProcess(false); await Mede("sem animação"); GetViewport().Disable3D = true; await Mede("CONTROLE sem 3D"); GetViewport().Disable3D = false; J.SetProcess(true);
     }

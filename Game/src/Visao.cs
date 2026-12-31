@@ -35,7 +35,7 @@ public partial class Visao : Node3D
     public static Color Cor(World w, int lado) => lado < 0 ? new(1, .8f, .35f) : Par(w, lado).A;
 
     // ---------- eras: a construção muda de cara quando a nação avança ----------
-    public static bool Evolui(K k) => k is K.Hq or K.House or K.Depot or K.Farm or K.Barracks or K.Turret || Tropa(k);
+    public static bool Evolui(K k) => k is K.Hq or K.House or K.Depot or K.Farm or K.Barracks or K.Turret or K.Wall or K.Gate || Tropa(k);
     static bool Tropa(K k) => k is K.Worker or K.Rifle or K.Rocket or K.Sniper or K.Medic or K.Commando;
     /// Era que esta construção deve mostrar; os rebeldes vivem de lona e chapa.
     public static int EraDe(World w, Entity e) => !Evolui(e.T) ? 2 : e.Owner < 0 || e.Owner == w.Rebel ? 0 : w.P[e.Owner].Era;
@@ -43,15 +43,15 @@ public partial class Visao : Node3D
     static string ModeloDe(K k, int era) => Tropa(k) ? era == 0 && k is (K.Worker or K.Rifle) || era == 2 && k != K.Commando || era == 3 ? $"{Modelos[k]}_e{era}" : Modelos[k] : !Evolui(k) || era == 2 || k == K.Hq && era == 3 ? Modelos[k] : $"{Modelos[k]}_e{era}";
     public static string Icone(World w, K k, int lado) => ModeloDe(k, lado < 0 || !Evolui(k) ? 2 : lado == w.Rebel ? 0 : w.P[lado].Era);
     /// Lê aos poucos os modelos de todas as eras, um por vez, para a virada não engasgar.
-    static Queue<string>? frio; public static void Aquecer() { frio ??= new(Modelos.Keys.Where(Evolui).SelectMany(k => Enumerable.Range(0, 4).Select(e => ModeloDe(k, e))).Append("bastiao_e3").Distinct()); if (frio.TryDequeue(out var m)) { Kit.Model(m); if (Modelos.Any(x => Tropa(x.Key) && m.StartsWith(x.Value))) Kit.Corpo(m); } }
+    static Queue<string>? frio; public static void Aquecer() { frio ??= new(Modelos.Keys.Where(Evolui).SelectMany(k => Enumerable.Range(0, 4).Select(e => ModeloDe(k, e))).Concat(["bastiao_e3", "pilar", "pilar_e0", "pilar_e1", "pilar_e3"]).Distinct()); if (frio.TryDequeue(out var m)) { Kit.Model(m); if (Modelos.Any(x => Tropa(x.Key) && m.StartsWith(x.Value))) Kit.Corpo(m); } }
     public int EraVista = 2; float brota = 1, espera = -1; Action? aoTrocar; MeshInstance3D? reator;
     public bool Trocando => espera >= 0;
-    static float Alto(K k, int era) => (k, era) switch { (K.Hq, 0) => 5.8f, (K.Hq, 1) => 7.2f, (K.Hq, 3) => 8.5f, (K.House, 1) => 4, (K.House, 3) => 5.4f, (K.Depot, 0) => 2.6f, (K.Depot, 3) => 5, (K.Farm, 0) => 2.2f, (K.Farm, 1) => 3.4f, (K.Farm, 3) => 4.6f, (K.Barracks, 1) => 5.8f, (K.Barracks, 3) => 6.4f, _ => 0 };
+    static float Alto(K k, int era) => (k, era) switch { (K.Hq, 0) => 5.8f, (K.Hq, 1) => 7.2f, (K.Hq, 3) => 8.5f, (K.House, 1) => 4, (K.House, 3) => 5.4f, (K.Depot, 0) => 2.6f, (K.Depot, 3) => 5, (K.Farm, 0) => 2.2f, (K.Farm, 1) => 3.4f, (K.Farm, 3) => 4.6f, (K.Barracks, 1) => 5.8f, (K.Barracks, 3) => 6.4f, (K.Gate, 3) => 4.9f, _ => 0 };
     /// Troca a aparência depois de uma espera; sem espera (partida carregada, casa revelada agora), na hora.
     public void Evoluir(int era, float demora = 0, Action? ao = null) { if (demora > 0) { espera = demora; aoTrocar = ao; return; } espera = -1; Trocar(era); }
     void Trocar(int era)
     {
-        EraVista = era; Modelo = ModeloDe(E.T, era); if (Tropa(E.T)) { Vestir(); return; } if (corpo is MeshInstance3D c) c.Mesh = Kit.Part(Modelo, "base"); if (arma is MeshInstance3D a) a.Mesh = Kit.Part(Modelo, "arma"); Reator(); float h = Alto(E.T, era); AlturaTotal = h > 0 ? h : AlturaBase(); Pintar();
+        EraVista = era; Modelo = ModeloDe(E.T, era); if (Tropa(E.T)) { Vestir(); return; } if (corpo is MeshInstance3D c) c.Mesh = Kit.Part(Modelo, "base"); if (arma is MeshInstance3D a) a.Mesh = Kit.Part(Modelo, "arma"); if (E.T == K.Gate && gira is MeshInstance3D g) g.Mesh = Kit.Part(Modelo, "gira"); if (E.T == K.Wall) Lances(); Reator(); float h = Alto(E.T, era); AlturaTotal = h > 0 ? h : AlturaBase(); Pintar();
     }
     /// Roupa e arma novas no mesmo esqueleto: a pose e o passo continuam de onde estavam.
     void Vestir()
@@ -250,8 +250,14 @@ public partial class Visao : Node3D
     public void Vizinhos(Func<int, int, bool> muro)
     {
         if (E.T is not (K.Wall or K.Gate)) return; bool n = muro(E.Cx, E.Cy - 1), s = muro(E.Cx, E.Cy + 1), l = muro(E.Cx + 1, E.Cy), o = muro(E.Cx - 1, E.Cy); if (E.T == K.Gate) { Giro = n || s ? Mathf.Pi / 2 : 0; return; }
-        foreach (var c in miolo!.GetChildren()) { miolo.RemoveChild(c); c.QueueFree(); } void Lance(float x, float z, float yaw) { var m = Kit.Inst("muro", "base", miolo, new(x, 0, z)); m.Rotation = new(0, yaw, 0); m.Scale = new(.5f, 1, 1); }
-        if (l) Lance(.75f, 0, 0); if (o) Lance(-.75f, 0, 0); if (s) Lance(0, .75f, Mathf.Pi / 2); if (n) Lance(0, -.75f, Mathf.Pi / 2); if (!(l && o && !n && !s) && !(n && s && !l && !o)) Kit.Inst("pilar", "base", miolo); Pintar();
+        viz = (n, s, l, o); Lances();
+    }
+    (bool N, bool S, bool L, bool O) viz;
+    void Lances()
+    {
+        var (n, s, l, o) = viz;
+        foreach (var c in miolo!.GetChildren()) { miolo.RemoveChild(c); c.QueueFree(); } void Lance(float x, float z, float yaw, float k = .5f) { var m = Kit.Inst(Modelo, "base", miolo, new(x, 0, z)); m.Rotation = new(0, yaw, 0); m.Scale = new(k, 1, 1); }
+        if (l && o) Lance(0, 0, 0, 1); else { if (l) Lance(.75f, 0, 0); if (o) Lance(-.75f, 0, 0); } if (n && s) Lance(0, 0, Mathf.Pi / 2, 1); else { if (s) Lance(0, .75f, Mathf.Pi / 2); if (n) Lance(0, -.75f, Mathf.Pi / 2); } if (!(l && o && !n && !s) && !(n && s && !l && !o)) Kit.Inst(Modelo.Replace("muro", "pilar"), "base", miolo); Pintar();
     }
     void Lampada(Vector3 p, Color c, float e, float r) => AddChild(new OmniLight3D { Position = p, LightColor = c, LightEnergy = e, OmniRange = r });
     void Refens()

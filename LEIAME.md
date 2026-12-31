@@ -38,7 +38,7 @@ Comparação com outros jogos: `COMPARACAO.md`.
 
 ## Conserto e cura
 
-As seis construções principais (centro de comando, casa, armazém, plantação, quartel e torre) mudam de aparência a cada era: `NOME_e0` (Sobrevivência), `NOME_e1` (Indústria), `NOME` (Grafeno) e `NOME_e3` (Nuclear), todas feitas em `Art/predios_hd.py`. É só visual: não altera regras nem partidas salvas. A base inimiga só muda na tela quando alguém a vê. Teste na tela: `eras:<pasta>`.
+As construções principais (centro de comando, casa, armazém, plantação, quartel, torre, muro e portão) mudam de aparência a cada era: `NOME_e0` (Sobrevivência), `NOME_e1` (Indústria), `NOME` (Grafeno) e `NOME_e3` (Nuclear), todas feitas em `Art/predios_hd.py`. É só visual: não altera regras nem partidas salvas. A base inimiga só muda na tela quando alguém a vê. Teste na tela: `eras:<pasta>`.
 
 O operário conserta prédios, veículos, robôs, aeronaves e navios; o médico cura humanos. Botão direito no alvo danificado, ou botão do martelo e depois o alvo. Ao terminar, os dois seguem para o próximo danificado por perto. Médico parado procura feridos sozinho. Teste na tela: `conserto:<pasta>`.
 
@@ -75,6 +75,13 @@ Fumaça, vapor, solda e peças móveis seguem o que o prédio está fazendo: a t
 - Pontos de saída: `Fumo` em `Game/src/Visao.cs`. `Art/predios_hd.py` imprime a posição das chaminés (linhas `CHAMINES`).
 - Efeito: `Sopro` em `Game/src/Efeitos.cs`.
 - Conferir: `PLACA=1 LIM=170 ./foto.sh 1280x720 vida:<pasta>`. Custo com e sem fumaça na mesma partida: `AINW_FUMO=1 PLACA=1 LIM=170 ./foto.sh 1920x1080 fps:9000`.
+
+## Energia e muralha
+
+Painéis solares, eólica, firewall, muro, pilar e portão são feitos em `Art/predios_hd.py`. A muralha é paliçada na Sobrevivência, alvenaria com arame na Indústria, blindada no Grafeno e com barreira de energia no Nuclear. Cada trecho reto é uma peça de 3,06 de comprimento; nas pontas e quinas entram meias peças e um pilar (`Vizinhos` e `Lances` em `Game/src/Visao.cs`). O molde verde de construção mostra o modelo da era atual.
+
+- Conferir: `PLACA=1 ./foto.sh 1280x720 defesa:<pasta>`.
+- Custo de 100 lances na tela: `AINW_MURO=1 PLACA=1 LIM=170 ./foto.sh 1920x1080 fps:3000`.
 
 ## Eras na luta
 

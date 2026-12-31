@@ -72,7 +72,7 @@ public partial class Jogo : Node3D
     {
         int era = Visao.EraDe(W, v.E); if (era == v.EraVista) return; if (mudo || !v.Visible || era < v.EraVista || !v.E.Done && v.Predio || v.E.Inside != 0) { v.Evoluir(era); return; }
         var hq = W.Builds.Find(b => b.Owner == v.E.Owner && b.T == K.Hq); float d = hq == null ? 0 : new Vector2(v.E.X - hq.X, v.E.Y - hq.Y).Length() * Visao.M; var cor = Visao.Cor(W, v.E.Owner);
-        v.Evoluir(era, .25f + Mathf.Min(3.5f, d * .07f), () => { if (v.Predio) Fx.Evoluir(v.Position, cor, v.E.D.Size * 1.5f, v.E.T == K.Hq); else Fx.Vestir(v.Position, cor); });
+        v.Evoluir(era, .25f + Mathf.Min(3.5f, d * .07f), () => { if (v.E.T == K.Wall) Fx.Poeira(v.Position, .8f); else if (v.Predio) Fx.Evoluir(v.Position, cor, v.E.D.Size * 1.5f, v.E.T == K.Hq); else Fx.Vestir(v.Position, cor); });
     }
     int minhaEra = -1; World? eraDe;
     void Virada(bool mudo)
@@ -219,7 +219,7 @@ public partial class Jogo : Node3D
     // ---------- construir ----------
     static StandardMaterial3D? fOk, fNao;
     public void Preparar(K k) { if (Hud.Falta(k) is { } f) { Hud.Aviso(f, true); return; } Cancelar(); Modo = Modo.Construir; Construcao = k; fantasma = Molde(k); }
-    Node3D Molde(K k) { fOk ??= new() { AlbedoColor = new(.25f, 1, .5f, .42f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel, EmissionEnabled = true, Emission = new(.05f, .3f, .12f) }; fNao ??= new() { AlbedoColor = new(1, .2f, .12f, .42f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, EmissionEnabled = true, Emission = new(.35f, .04f, .02f) }; var n = new Node3D(); mundo.AddChild(n); foreach (var (p, m) in Kit.Model(Visao.Modelos[k])) if (p == "base") n.AddChild(new MeshInstance3D { Mesh = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }); return n; }
+    Node3D Molde(K k) { fOk ??= new() { AlbedoColor = new(.25f, 1, .5f, .42f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel, EmissionEnabled = true, Emission = new(.05f, .3f, .12f) }; fNao ??= new() { AlbedoColor = new(1, .2f, .12f, .42f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, EmissionEnabled = true, Emission = new(.35f, .04f, .02f) }; var n = new Node3D(); mundo.AddChild(n); foreach (var (p, m) in Kit.Model(Visao.Icone(W, k, Eu))) if (p == "base") n.AddChild(new MeshInstance3D { Mesh = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }); return n; }
     static void Tingir(Node3D n, bool ok) { foreach (var c in n.GetChildren()) ((MeshInstance3D)c).MaterialOverride = ok ? fOk : fNao; }
     public Vector2I Quadro(Vector2 tela, int s) { var g = NoChao(tela) / Terreno.T - Vector2.One * (s - 1) / 2f; var q = new Vector2I(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Y)); if (Construcao == K.OilRig && Modo == Modo.Construir) foreach (var n in W.Nodes) if (n.T == K.OilSpring && Math.Abs(n.Ox - q.X) <= 2 && Math.Abs(n.Oy - q.Y) <= 2) return new(n.Ox, n.Oy); return q; }
     Vector2 Dedo0 => Toque && dedos.Count > 0 ? dedos.Values.First() : Toque ? Pressao : GetViewport().GetMousePosition();

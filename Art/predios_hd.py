@@ -349,6 +349,103 @@ t2 = bloco(b, 0, .8, 4.6, 3.8, 1.3, t); vidros(b, 0, -1.13, t + .7, 3.8, .6, 7, 
 for q in (-1, 1): tecnico(b, q * 1.75, 2.0, t2, 1.0, 1.2); b.box((q * 3.9, 3.9, 1.6), (.36, .36, 2.7), 'Porcelana', bev=.05, t=.7); b.ball((q * 3.9, 3.9, 3.15), .22, 'Posicao', seg=12); b.ring((q * 3.9, 3.9, 3.15), .36, .04, 'Grafite', 20, 4)
 b.box((-3.9, -3.9, 1.0), (.36, .36, 1.5), 'Porcelana', bev=.05, t=.7); b.ball((-3.9, -3.9, 1.95), .2, 'Posicao', seg=12); [b.box((-2.2 + k * 1.1, -3.4, .55), (.7, .5, .5), 'Grafite', bev=.05) or b.box((-2.2 + k * 1.1, -3.66, .6), (.5, .02, .08), 'Farol' if k % 2 else 'Posicao', bev=0) for k in (0, 4)]
 g = P('gira'); [g.ring((0, 0, .38 * k), 1.5 - .3 * abs(k), .05, 'Posicao', 40, 4) for k in (-1, 0, 1)]; [g.box((1.5 * math.cos(a), 1.5 * math.sin(a), 0), (.34, .16, .2), 'Porcelana', (0, 0, a), .04) or g.rod((.1 * math.cos(a), .1 * math.sin(a), 0), (1.4 * math.cos(a), 1.4 * math.sin(a), 0), .025, 'Aco', n=4) for a in (0, 2 * pi / 3, 4 * pi / 3)]; print('CYBER topo', Z); save('cyber', b, g)
+# ---- energia e muralha
+# Painéis solares: três fileiras inclinadas em suportes, corredor central com inversores
+random.seed(86); b = P('base'); patio(b, 6, 6)
+for j in (-1, 1):
+    for i in range(3):
+        X, Y = j * 1.42, -1.72 + i * 1.72; b.box((X, Y, .4), (.5, .5, .24), 'Grafite', bev=.04); b.rod((X, Y, .4), (X, Y, 1.05), .1, 'Porcelana', n=10); b.rod((X - 1.12, Y, 1.05), (X + 1.12, Y, 1.05), .07, 'Aco', n=8); b.at((X, Y, 1.14), (.5, 0, 0))
+        b.box((0, 0, 0), (2.42, 1.5, .1), 'Porcelana', bev=.03); b.box((0, 0, .055), (2.3, 1.38, .03), 'Solar', bev=0); [b.box((-1.15 + k * 2.3 / 6, 0, .073), (.022, 1.38, .008), 'Aco', bev=0) for k in range(1, 6)]; [b.box((0, q * .23, .073), (2.3, .018, .008), 'Aco', bev=0) for q in (-1, 1)]; b.box((0, 0, .076), (2.3, .05, .012), 'Porcelana', bev=0); b.box((0, -.755, .0), (1.5, .02, .05), 'Posicao', bev=0); b.at()
+b.box((0, 0, .3), (.3, 4.9, .06), 'Carbono', bev=0); [b.box((0, y, .33), (.06, .9, .03), 'Posicao', bev=0) for y in (-1.9, -.6, .7)]
+for q in (-1, 1): b.box((q * .62, 2.55, .72), (1.0, .5, .9), 'Porcelana', bev=.06); b.box((q * .62, 2.29, .78), (.7, .04, .5), 'Carbono', bev=0); [b.box((q * .62, 2.26, .62 + k * .15), (.6, .03, .05), 'Posicao' if k == 2 else 'Aco', bev=0) for k in range(3)]; b.box((q * .62, 2.55, 1.2), (.8, .36, .08), 'Grafite', bev=.02)
+b.box((0, 2.55, .95), (.22, .34, 1.3), 'Grafite', bev=.04); b.box((0, 2.36, 1.3), (.12, .04, .4), 'time', bev=0); b.ball((0, 2.55, 1.66), .07, 'Rubi', seg=8); save('solar', b)
+# Eólica (gira em y -.55, z 9,1): torre afinada, nacele carenada e pás torcidas
+def pa(g, t, L=3.85):  # pá em perfil, larga perto do cubo e fina na ponta
+    S = [(.16, .13, .13, .5), (.55, .2, .1, .45), (1.0, .29, .075, .32), (2.0, .22, .05, .18), (3.1, .14, .03, .07), (L, .05, .014, 0)]; R = Euler((0, t, 0)).to_matrix(); f = lambda c, e, z, tw: [R @ Vector((x * math.cos(tw) - y * math.sin(tw), x * math.sin(tw) + y * math.cos(tw) - .08, z)) for x, y in ((-c * .75, 0), (-c * .2, e), (c * .5, e * .7), (c * 1.25, 0), (c * .5, -e * .7), (-c * .2, -e))]
+    def trecho(S, m):
+        bm = bmesh.new(); V = [[bm.verts.new(q) for q in f(c, e, z, tw)] for z, c, e, tw in S]
+        for A, B in zip(V, V[1:]): [bm.faces.new((A[k], A[(k + 1) % 6], B[(k + 1) % 6], B[k])) for k in range(6)]
+        bm.faces.new(V[0][::-1]); bm.faces.new(V[-1]); g.put(bm, m, (0, 0, 0), (0, 0, 0), 0, True)
+    mid = (2.75, .1675, .0364, .105); trecho(S[:4] + [mid], 'Porcelana'); trecho([mid, S[4]], 'Sinal'); trecho(S[4:], 'Porcelana')
+random.seed(87); b = P('base'); b.cyl((0, 0, .14), 1.35, .28, 'Deck', n=8, bev=.06); b.cyl((0, 0, .36), 1.0, .24, 'Ceramica', n=8, bev=.05); b.ring((0, 0, .5), .72, .04, 'Posicao', 28, 4); b.cyl((0, 0, .62), .58, .5, 'Grafite', n=24, r2=.42, bev=.03); [b.box((1.12 * math.cos(a), 1.12 * math.sin(a), .33), (.34, .2, .16), 'Grafite', (0, 0, a), .03) for a in [k * pi / 4 + pi / 8 for k in range(8)]]
+b.rod((0, 0, .7), (0, 0, 8.85), .33, 'Porcelana', .17, 22); [b.ring((0, 0, z), .335 - .0196 * (z - .7) + .012, .022, 'Carbono', 22, 4) for z in (2.7, 4.7, 6.7)]; b.cyl((0, 0, 7.6), .215, .5, 'time', n=22, r2=.205, bev=0); b.box((0, -.4, 1.35), (.36, .1, .85), 'Carbono', bev=.03); b.box((0, -.46, 1.55), (.2, .02, .1), 'Posicao', bev=0)
+b.box((0, .32, 9.12), (.62, 1.75, .62), 'Porcelana', bev=.14); b.box((0, .42, 9.46), (.4, 1.1, .1), 'Grafite', bev=.03); [b.box((q * .315, .35, 9.12), (.02, 1.1, .1), 'Posicao', bev=0) for q in (-1, 1)]; b.box((0, 1.21, 9.12), (.4, .04, .34), 'Carbono', bev=0); b.rod((0, .85, 9.45), (0, .85, 9.95), .025, 'Aco', n=5); b.ball((0, .85, 9.98), .07, 'Rubi', seg=8); b.cyl((0, 0, 8.8), .27, .14, 'Grafite', n=22)
+b.box((.95, .75, .72), (.62, .5, .85), 'Porcelana', bev=.05); b.box((.95, .49, .8), (.4, .03, .4), 'Carbono', bev=0); b.box((.95, .47, .88), (.3, .02, .06), 'Posicao', bev=0)
+g = P('gira'); g.cyl((0, .02, 0), .32, .3, 'Grafite', (H, 0, 0), 22, bev=.03); g.ball((0, -.12, 0), .29, 'Porcelana', (1, 1.5, 1), 18); [pa(g, k * 2 * pi / 3) for k in range(3)]; [g.cyl((.26 * math.sin(k * 2 * pi / 3), -.08, .26 * math.cos(k * 2 * pi / 3)), .15, .2, 'Grafite', (0, k * 2 * pi / 3, 0), 12) for k in range(3)]; save('eolica', b, g)
+# Muro: lance de 3,06 que encaixa no vizinho; pilar nas quinas; portão que desce (gira em z 0)
+random.seed(88); b = P('base'); b.box((0, 0, .16), (3.04, 1.3, .34), 'Grafite', bev=.05); b.box((0, 0, 1.2), (3.04, .86, 1.9), 'Ceramica', bev=0, ty=.72)
+for q in (-1, 1):
+    [b.box((x, q * .4, 1.18), (1.4, .16, 1.62), 'Porcelana', (q * .064, 0, 0), .05) for x in (-.76, .76)]; b.box((0, q * .47, 1.15), (.2, .2, 1.95), 'Grafite', (q * .064, 0, 0), .04); [b.box((x, q * .475, 1.72), (1.0, .03, .06), 'Posicao', (q * .064, 0, 0), 0) for x in (-.76, .76)]; [b.box((x, q * .52, .62), (.7, .03, .14), 'Carbono', (q * .064, 0, 0), 0) for x in (-.76, .76)]
+    b.box((0, q * .36, 2.42), (3.04, .13, .42), 'Porcelana', bev=.035); b.box((0, q * .435, 2.4), (.62, .03, .16), 'time', bev=0)
+b.box((0, 0, 2.2), (3.04, .84, .16), 'Grafite', bev=.03); [b.box((x, 0, 2.29), (.03, .56, .012), 'Carbono', bev=0) for x in (-1.0, 0, 1.0)]; save('muro', b)
+random.seed(89); b = P('base'); b.cyl((0, 0, .2), 1.02, .42, 'Grafite', n=8, bev=.06); b.cyl((0, 0, 1.5), .86, 2.3, 'Porcelana', n=8, r2=.72, bev=.05); [b.box((.8 * math.cos(a), .8 * math.sin(a), 1.45), (.07, .16, 1.5), 'Posicao', (0, -.06, a), 0) for a in [pi / 4 + k * H for k in range(4)]]
+b.cyl((0, 0, 2.62), .78, .14, 'time', n=8, bev=0); b.cyl((0, 0, 2.86), .96, .36, 'Grafite', n=8, r2=.88, bev=.05); b.cyl((0, 0, 3.12), .5, .2, 'Porcelana', n=8, bev=.04); b.cyl((0, 0, 3.32), .26, .24, 'Posicao', n=12, bev=0); b.cyl((0, 0, 3.48), .34, .1, 'Grafite', n=12, bev=.02); save('pilar', b)
+random.seed(90); b = P('base'); b.box((0, 0, .03), (2.0, 1.5, .1), 'Deck', bev=.02); [b.box((-.8 + k * .4, q * .62, .09), (.2, .12, .02), 'Sinal', bev=0) for k in range(5) for q in (-1, 1)]
+for q in (-1, 1):
+    b.box((q * 1.24, 0, .2), (.62, 1.62, .42), 'Grafite', bev=.05); b.box((q * 1.24, 0, 1.9), (.54, 1.36, 3.1), 'Porcelana', bev=.07, ty=.84)
+    for r in (-1, 1): b.box((q * 1.24, r * .65, 1.75), (.24, .1, 2.2), 'Carbono', (r * .035, 0, 0), .02); b.box((q * 1.24, r * .71, 1.75), (.07, .03, 1.9), 'Posicao', (r * .035, 0, 0), 0); b.box((q * 1.24, r * .6, 3.75), (.2, .16, .16), 'Farol', bev=0)
+b.box((0, 0, 3.4), (3.04, 1.24, .5), 'Porcelana', bev=.07); b.box((0, 0, 3.7), (2.5, .86, .16), 'Grafite', bev=.04); [b.box((0, r * .63, 3.4), (1.5, .04, .22), 'time', bev=0) or b.box((0, r * .6, 3.13), (1.7, .05, .05), 'Farol', bev=0) for r in (-1, 1)]; b.rod((.9, 0, 3.75), (.9, 0, 4.4), .025, 'Aco', n=5); b.ball((.9, 0, 4.42), .06, 'Rubi', seg=8)
+g = P('gira'); g.box((0, 0, 1.5), (1.94, .26, 2.9), 'Ferro', bev=.03)
+for r in (-1, 1): [g.box((q * .48, r * .15, .5 + k * .66), (.88, .08, .56), 'Aco' if k % 2 else 'Grafite', bev=.03) for q in (-1, 1) for k in range(4)]; g.box((0, r * .19, 1.5), (.1, .06, 2.8), 'Carbono', bev=0); [g.box((q * .3, r * .2, 1.16), (.5, .03, .12), 'Sinal', (0, q * .6, 0), 0) for q in (-1, 1)]; g.box((0, r * .22, 1.82), (.24, .05, .24), 'Posicao', bev=0)
+save('portao', b, g)
+# Firewall (gira em y .7, z 4,8): cofre de servidores com exaustores e escudo de placas em órbita
+random.seed(91); b = P('base'); patio(b, 6, 6); b.box((0, .75, .42), (5.0, 2.9, .3), 'Grafite', bev=.05)
+for i in range(4):
+    x = -1.77 + i * 1.18; b.box((x, .8, 1.75), (1.0, 2.3, 2.4), 'Carbono', bev=.04); b.box((x, -.38, 1.75), (.86, .06, 2.2), 'Ferro', bev=.02)
+    for k in range(9): c = ('Posicao', 'Posicao', 'Farol', 'Optica')[(i * 5 + k * 3) % 4]; b.box((x - .1, -.42, .84 + k * .23), (.52, .04, .11), 'Carbono', bev=0); b.box((x - .16 + (k * i % 3) * .06, -.445, .84 + k * .23), (.34, .03, .045), c, bev=0); b.box((x + .29, -.43, .84 + k * .23), (.06, .04, .06), c, bev=0)
+[b.box((x, .75, 1.75), (.14, 2.66, 2.6), 'Porcelana', bev=.04) for x in (-2.42, -1.18, 0, 1.18, 2.42)]; [b.box((x, -.6, 1.75), (.05, .03, 2.1), 'Posicao', bev=0) for x in (-2.42, 2.42)]
+b.box((0, .75, 3.16), (5.2, 2.95, .3), 'Porcelana', bev=.08); b.box((0, -.74, 3.16), (3.4, .04, .14), 'time', bev=0); b.box((0, .75, 3.34), (4.7, 2.4, .1), 'Grafite', bev=.02); friso(b, 0, .75, 5.2, 2.95, 3.0)
+for x in (-1.75, 1.75): b.cyl((x, .75, 3.48), .62, .24, 'Porcelana', n=24, bev=.03); b.cyl((x, .75, 3.61), .5, .02, 'Carbono', n=24, bev=0); [b.box((x, .75, 3.63), (.95, .06, .02), 'Aco', (0, 0, k * pi / 4), 0) for k in range(4)]
+b.cyl((0, .7, 3.55), .75, .36, 'Grafite', n=8, bev=.05); b.cyl((0, .7, 4.1), .22, .9, 'Porcelana', n=12, r2=.14); b.ring((0, .7, 3.78), .5, .04, 'Posicao', 24, 4); b.ball((0, .7, 4.8), .36, 'Posicao', seg=16)
+b.box((0, -1.85, .62), (2.4, .7, .7), 'Porcelana', bev=.07); b.at((0, -1.98, 1.02), (.5, 0, 0)); b.box((0, 0, 0), (2.1, .6, .08), 'Grafite', bev=.02); [b.box((x, 0, .05), (.58, .44, .02), m, bev=0) for x, m in ((-.68, 'Optica'), (0, 'Posicao'), (.68, 'Optica'))]; b.at(); b.box((0, -2.22, .62), (1.4, .03, .1), 'time', bev=0)
+for q in (-1, 1): b.cyl((q * 2.2, -1.85, .5), .36, .44, 'Grafite', n=8, bev=.04); b.cyl((q * 2.2, -1.85, 1.25), .17, 1.2, 'Porcelana', n=8, r2=.12, bev=.02); b.ball((q * 2.2, -1.85, 1.95), .17, 'Posicao', seg=10); b.ring((q * 2.2, -1.85, 1.95), .28, .03, 'Aco', 18, 4)
+g = P('gira'); g.ring((0, 0, -.52), 1.45, .05, 'Aco', 40, 5); g.ring((0, 0, .52), 1.45, .05, 'Aco', 40, 5)
+for k in range(6):
+    a = k * pi / 3; g.at((1.45 * math.cos(a), 1.45 * math.sin(a), 0), (0, 0, a)); hx = [(.42 * math.cos(j * pi / 3 + pi / 6), .48 * math.sin(j * pi / 3 + pi / 6)) for j in range(6)]; [g.rod((0, *hx[j]), (0, *hx[(j + 1) % 6]), .045, 'Porcelana', n=5) for j in range(6)]; g.cyl((0, 0, 0), .3, .03, 'Posicao', (0, H, 0), 6, bev=0); g.at()
+save('firewall', b, g)
+# ---- muralha nas outras eras: paliçada, alvenaria com arame e barreira nuclear
+def tronco(b, x, y, h, r=.19, z=0): b.cyl((x, y, z + h / 2), r, h, 'Madeira', (rnd(.03), rnd(.03), rnd(3)), 8, r * .9, 0); b.cyl((x, y, z + h + .16), r * .9, .34, 'Lona', n=8, r2=.03, bev=0)
+def saco(b, x, y, z, a=0): b.ball((x, y, z), .3, 'Lona', (1, .6, .45), 8) if not a else b.ball((x, y, z), .3, 'Lona', (.6, 1, .45), 8)
+random.seed(92); b = P('base'); b.box((0, 0, .08), (3.06, 1.1, .2), 'Terra', bev=.05); [tronco(b, -1.34 + k * .383, rnd(.04), 2.15 + rnd(.16)) for k in range(8)]
+for q in (-1, 1): [b.box((0, q * .22, z), (3.06, .1, .17), 'Madeira', bev=0) for z in (.75, 1.65)]; [saco(b, -1.2 + k * .6, q * .42, .28) for k in range(5)]; [saco(b, -.9 + k * .6, q * .4, .5) for k in (0, 1, 3)]
+b.box((.75, -.29, 1.2), (.85, .05, 1.15), 'Chapa', (0, .04, 0), 0); [b.box((.45 + k * .2, -.325, 1.2), (.06, .04, 1.1), 'Ferrugem' if k % 2 else 'Chapa', (0, .04, 0), 0) for k in range(4)]; b.box((-.7, .29, 1.25), (.8, .05, 1.0), 'Ferrugem', (0, -.05, 0), 0); b.box((-.75, -.29, 1.65), (.5, .03, .3), 'time', bev=0); b.box((.2, .3, 1.65), (.5, .03, .3), 'time', bev=0); save('muro_e0', b)
+random.seed(93); b = P('base'); b.box((0, 0, .08), (1.9, 1.9, .2), 'Terra', bev=.06); [tronco(b, q * .42, r * .42, 2.7 + rnd(.1), .24) for q in (-1, 1) for r in (-1, 1)]; [b.box((0, 0, z), (1.2, 1.2, .16), 'Madeira', bev=0) for z in (.8, 1.7, 2.45)]
+for q in (-1, 1): b.box((q * .5, 0, 1.25), (.06, .75, .8), 'Chapa', bev=0); b.box((0, q * .5, 1.25), (.75, .06, .8), 'Ferrugem', bev=0); b.box((0, q * .62, 2.1), (.45, .03, .5), 'time', bev=0); b.box((q * .62, 0, 2.1), (.03, .45, .5), 'time', bev=0)
+b.rod((0, 0, 2.5), (0, 0, 3.15), .06, 'Madeira', n=6); b.cyl((0, 0, 3.2), .2, .16, 'Ferrugem', n=8, r2=.26, bev=0); b.cyl((0, 0, 3.4), .2, .3, 'Farol', n=8, r2=.03, bev=0); save('pilar_e0', b)
+random.seed(94); b = P('base'); b.box((0, 0, .06), (3.06, 1.5, .16), 'Terra', bev=.05)
+for q in (-1, 1): [tronco(b, q * 1.22, r * .36, 3.2 + rnd(.1), .25) for r in (-1, 1)]; [b.box((q * 1.22, 0, z), (.62, 1.0, .14), 'Madeira', bev=0) for z in (.8, 1.9)]; [saco(b, q * 1.25, r * .75, .3) for r in (-1, 1)]; b.box((0, q * .3, 2.98), (3.0, .16, .26), 'Madeira', bev=0); b.box((0, q * .41, 2.7), (.8, .03, .55), 'time', bev=0); b.cyl((q * .85, -.45, 2.75), .09, .2, 'Farol', n=8, bev=0)
+b.box((0, 0, 3.16), (2.7, .9, .08), 'Chapa', (.05, 0, 0), 0); [b.box((-1.2 + k * .4, 0, 3.21), (.08, .92, .04), 'Ferrugem', (.05, 0, 0), 0) for k in range(7)]
+g = P('gira'); [g.box((-.8 + k * .32, 0, 1.4 + rnd(.05)), (.3, .14, 2.6), 'Madeira', bev=.02) for k in range(6)]
+for r in (-1, 1): [g.box((0, r * .1, z), (1.9, .07, .16), 'Ferrugem', bev=0) for z in (.5, 2.3)]; g.box((0, r * .1, 1.4), (2.3, .06, .15), 'Lona', (0, .8, 0), 0)
+save('portao_e0', b, g)
+random.seed(95); b = P('base'); b.box((0, 0, .2), (3.06, 1.1, .42), 'Concreto', bev=.04); b.box((0, 0, 1.25), (3.06, .62, 1.75), 'Tijolo', bev=0)
+for q in (-1, 1):
+    [b.box((-1.53 + (k + .5) * 3.06 / 5 + (.15 if j % 2 else 0) - .08, q * .315, .56 + j * .22), (.36, .03, .1), 'Ferro' if (k * 3 + j * 5) % 11 == 0 else 'Ferrugem', bev=0) for k in range(5) for j in range(7) if (k + j * 2) % 3]
+    b.box((0, q * .34, 1.2), (.34, .16, 1.75), 'Concreto', bev=.03); b.box((0, q * .43, 1.6), (.2, .03, .34), 'time', bev=0); [b.box((x, q * .3, .5), (1.3, .1, .12), 'Concreto', bev=0) for x in (-.8, .8)]
+b.box((0, 0, 2.2), (3.06, .86, .2), 'Concreto', bev=.04); [b.rod((x, 0, 2.25), (x, r * .22, 2.85), .03, 'Ferro', n=4) for x in (-1.02, 0, 1.02) for r in (-1, 1)]; [b.rod((-1.53, r * u, z), (1.53, r * u, z), .014, 'Aco', n=3) for r in (-1, 1) for u, z in ((.1, 2.5), (.2, 2.8))]; [b.box((-1.4 + k * .28, (-1) ** k * .2, 2.8), (.02, .1, .1), 'Aco', (.7, 0, .5), 0) for k in range(11)]; save('muro_e1', b)
+random.seed(96); b = P('base'); b.box((0, 0, .26), (1.8, 1.8, .54), 'Concreto', bev=.05); b.box((0, 0, 1.55), (1.25, 1.25, 2.3), 'Tijolo', bev=0); [b.box((q * .6, r * .6, 1.55), (.26, .26, 2.3), 'Concreto', bev=.03) for q in (-1, 1) for r in (-1, 1)]; b.box((0, 0, 2.8), (1.65, 1.65, .26), 'Concreto', bev=.05); b.box((0, 0, 3.0), (1.2, 1.2, .16), 'Telha', bev=.03)
+for q in (-1, 1): b.box((0, q * .64, 1.75), (.5, .04, .5), 'time', bev=0); b.box((q * .64, 0, 1.75), (.04, .5, .5), 'time', bev=0); b.box((0, q * .64, 1.05), (.5, .04, .12), 'Carbono', bev=0)
+b.cyl((0, 0, 3.16), .3, .18, 'Ferro', n=12); b.cyl((0, 0, 3.36), .2, .26, 'Farol', n=10, bev=0); b.cyl((0, 0, 3.54), .28, .1, 'Ferro', n=12, r2=.1, bev=0); save('pilar_e1', b)
+random.seed(97); b = P('base'); b.box((0, 0, .06), (3.06, 1.6, .14), 'Concreto', bev=.03)
+for q in (-1, 1):
+    b.box((q * 1.24, 0, .3), (.62, 1.5, .5), 'Concreto', bev=.04); b.box((q * 1.24, 0, 1.75), (.56, 1.2, 2.9), 'Tijolo', bev=0); [b.box((q * 1.24, r * .6, 1.75), (.24, .12, 2.9), 'Concreto', bev=.02) for r in (-1, 1)]; b.box((q * 1.24, 0, 3.3), (.72, 1.45, .22), 'Concreto', bev=.04); [b.cyl((q * 1.24, r * .4, 3.5), .12, .2, 'Farol', n=8, bev=0) for r in (-1, 1)]
+    b.box((0, q * .36, 3.25), (1.9, .1, .42), 'Ferro', bev=.02); [b.box((-.8 + k * .32, q * .42, 3.25), (.07, .04, .4), 'Aco', bev=0) for k in range(6)]; b.box((0, q * .44, 3.25), (.9, .04, .26), 'time', bev=0); [b.box((-.8 + k * .4, q * .66, .14), (.2, .12, .02), 'Sinal', bev=0) for k in range(5)]
+b.box((0, 0, 3.48), (2.0, .8, .08), 'Telha', bev=0); g = P('gira'); g.box((0, 0, 1.5), (1.94, .16, 2.9), 'Ferro', bev=.02)
+for r in (-1, 1): [g.box((-.88 + k * .16, r * .1, 1.5), (.07, .06, 2.8), 'Aco' if k % 4 == 0 else 'Ferro', bev=0) for k in range(12)]; [g.box((0, r * .14, z), (1.9, .05, .16), 'Carbono', bev=0) for z in (.4, 2.6)]; g.box((0, r * .14, 1.2), (1.9, .05, .3), 'Carbono', bev=0); [g.box((-.76 + k * .38, r * .17, 1.2), (.14, .02, .36), 'Sinal', (0, .6, 0), 0) for k in range(5)]
+save('portao_e1', b, g)
+random.seed(98); b = P('base'); b.box((0, 0, .2), (3.04, 1.44, .42), 'Carbono', bev=.06); b.box((0, 0, 1.35), (3.04, .5, 2.1), 'Uranio', bev=0)
+for q in (-1, 1): [b.box((x, q * .42, 1.32), (.9, .3, 2.0), 'Porcelana', (q * .1, 0, 0), .07) for x in (-1.01, 0, 1.01)]; [b.box((x, q * .57, 1.0), (.5, .04, .5), 'Grafite', (q * .1, 0, 0), .01) for x in (-1.01, 0, 1.01)]; b.box((0, q * .3, 2.46), (3.04, .16, .3), 'Porcelana', bev=.04); [b.box((x, q * .53, 1.75), (.5, .03, .12), 'time', (q * .1, 0, 0), 0) for x in (-1.01, 0, 1.01)]
+b.box((0, 0, 2.4), (3.04, .5, .16), 'Grafite', bev=.02); [b.rod((x, 0, 2.4), (x, 0, 3.2), .07, 'Porcelana', .045, 8) for x in (-1.01, 0, 1.01)]; [b.rod((-1.53, 0, z), (1.53, 0, z), .03, 'Uranio', n=5) for z in (2.75, 3.08)]; save('muro_e3', b)
+random.seed(99); b = P('base'); b.cyl((0, 0, .22), 1.12, .46, 'Carbono', n=8, bev=.06); b.cyl((0, 0, 1.6), .55, 2.4, 'Uranio', n=12, bev=0); [b.box((.68 * math.cos(a), .68 * math.sin(a), 1.6), (.36, .62, 2.5), 'Porcelana', (0, -.06, a), .06) or b.box((.88 * math.cos(a), .88 * math.sin(a), 1.7), (.05, .14, 1.4), 'Uranio', (0, -.06, a), 0) for a in [pi / 4 + k * H for k in range(4)]]
+b.cyl((0, 0, 2.95), 1.0, .36, 'Grafite', n=8, r2=.86, bev=.05); b.cyl((0, 0, 2.72), .93, .1, 'time', n=8, bev=0); b.rod((0, 0, 3.1), (0, 0, 4.1), .22, 'Porcelana', .08, 10); [b.ring((0, 0, z), r, .035, 'Uranio', 20, 4) for z, r in ((3.45, .42), (3.75, .33))]; b.ball((0, 0, 4.2), .17, 'Uranio', seg=12); save('pilar_e3', b)
+random.seed(100); b = P('base'); b.box((0, 0, .03), (2.0, 1.6, .1), 'Deck', bev=.02); [b.box((-.8 + k * .4, q * .66, .09), (.2, .12, .02), 'Uranio', bev=0) for k in range(5) for q in (-1, 1)]
+for q in (-1, 1):
+    b.box((q * 1.24, 0, .24), (.64, 1.8, .5), 'Carbono', bev=.05); b.box((q * 1.24, 0, 2.05), (.56, 1.44, 3.3), 'Porcelana', bev=.08, ty=.76)
+    for r in (-1, 1): b.box((q * 1.24, r * .64, 1.9), (.28, .1, 2.5), 'Carbono', (r * .052, 0, 0), .02); b.box((q * 1.24, r * .7, 1.9), (.1, .03, 2.2), 'Uranio', (r * .052, 0, 0), 0)
+    b.rod((q * 1.24, 0, 3.7), (q * 1.24, 0, 4.7), .16, 'Porcelana', .05, 8); b.ring((q * 1.24, 0, 4.1), .3, .035, 'Uranio', 18, 4); b.ball((q * 1.24, 0, 4.76), .13, 'Uranio', seg=10); b.box((0, q * .61, 3.6), (1.4, .05, .24), 'time', bev=0)
+b.box((0, 0, 3.6), (3.04, 1.2, .56), 'Porcelana', bev=.08); b.box((0, 0, 3.92), (2.0, .8, .14), 'Grafite', bev=.04); g = P('gira'); g.box((0, 0, 1.5), (1.94, .2, 2.95), 'Carbono', bev=.03)
+for r in (-1, 1): [g.box((q * .5, r * .14, .55 + k * .95), (.84, .1, .82), 'Grafite', bev=.04) for q in (-1, 1) for k in range(3)]; g.box((0, r * .16, 1.5), (.08, .06, 2.8), 'Uranio', bev=0); [g.cyl((0, r * .2, 1.5), R, .05 + e, m, (H, 0, 0), 6, bev=0) for R, m, e in ((.42, 'Porcelana', 0), (.28, 'Uranio', .02))]
+save('portao_e3', b, g)
 NOVOS = set(FILES)
 # as demais construções mantêm a forma e recebem o mesmo acabamento
 a = next(i for i, l in enumerate(L) if l.startswith('# ---------- construções novas')); z = next(i for i, l in enumerate(L) if l.startswith('# ---------- natureza'))
