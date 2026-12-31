@@ -39,6 +39,11 @@ namespace Cinzas.Core
             }
             // ilha: só de barco ou pelo ar
             Put(K.UraniumMine, C - 1, C - 1, 1500); Put(K.GoldMine, C - 3, C - 1, 1500); Put(K.OilSpring, C - 4, C - 4); Put(K.OilSpring, C - 9, C - 9, 0, true); w.Add(w.Rebel, K.Spider, C - 1, C - 3); w.Add(w.Rebel, K.HeavyBot, C, C + 2);
+            for (int q = 0; q < 9; q++) // florestas fechadas, com clareiras entre elas
+            {
+                int x = 5 + r.Next(C - 10), y = 5 + r.Next(C - 10), rd = 3 + r.Next(3); if (Math.Abs(x - B - 2) + Math.Abs(y - B - 2) < 22 + rd || x > C - 12 && y < 26 || y > C - 12 && x < 26) continue;
+                Grove(x, y, rd, 90); Grove(x + r.Next(2 * rd + 1) - rd, y + r.Next(2 * rd + 1) - rd, rd - 1, 88); Grove(x + r.Next(2 * rd + 1) - rd, y + r.Next(2 * rd + 1) - rd, rd - 1, 80);
+            }
             for (int q = 0; q < 72; q++) // matas, pedras e bichos soltos
             {
                 int x = 2 + r.Next(C - 3), y = 2 + r.Next(C - 3), rd = 1 + r.Next(3); if (Math.Abs(x - B - 2) + Math.Abs(y - B - 2) < 18 + rd || x > C - 7 && y < 21 || y > C - 7 && x < 21) continue; int z = r.Next(10);

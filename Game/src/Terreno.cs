@@ -12,7 +12,7 @@ public partial class Terreno : Node3D
     sealed record Clima(Color Folha, Color Folha2, Vector3 Solo, Color MatoA, Color MatoB, float Mato, Color Praia, float Frio, Color Raso, Color Fundo, Color Espuma, float Brilho, Color Sol, float ForcaSol, Color Topo, Color Horizonte, Color Neblina, float Amb);
     static readonly Clima[] climas =
     {
-        new(new(.17f,.30f,.09f), new(.33f,.36f,.12f), new(1,.96f,.90f), new(.10f,.225f,.07f), new(.225f,.32f,.105f), 1, new(.62f,.54f,.40f), 0, new(.10f,.34f,.36f), new(.012f,.07f,.115f), new(.75f,.85f,.86f), 0, new(1,.93f,.82f), 2.9f, new(.20f,.38f,.66f), new(.70f,.74f,.76f), new(.52f,.58f,.63f), .85f),
+        new(new(.17f,.30f,.09f), new(.33f,.36f,.12f), new(1,.96f,.90f), new(.10f,.225f,.07f), new(.225f,.32f,.105f), 1, new(.62f,.54f,.40f), 0, new(.10f,.34f,.36f), new(.012f,.07f,.115f), new(.75f,.85f,.86f), 0, new(1,.87f,.68f), 3.5f, new(.20f,.38f,.66f), new(.74f,.74f,.70f), new(.56f,.59f,.60f), .62f),
         new(new(.42f,.18f,.16f), new(.52f,.30f,.16f), new(1.75f,.86f,.52f), new(.5f,.24f,.13f), new(.42f,.2f,.12f), .25f, new(.62f,.33f,.2f), 0, new(.42f,.22f,.13f), new(.16f,.07f,.05f), new(.8f,.56f,.42f), 0, new(1,.80f,.62f), 3.2f, new(.52f,.32f,.22f), new(.86f,.60f,.42f), new(.66f,.42f,.30f), .8f),
         new(new(.30f,.44f,.48f), new(.62f,.72f,.76f), new(.85f,.98f,1.15f), new(.42f,.52f,.56f), new(.62f,.70f,.74f), .5f, new(.72f,.79f,.85f), 1, new(.22f,.50f,.60f), new(.03f,.16f,.27f), new(.93f,.97f,1), 0, new(.86f,.92f,1), 2.7f, new(.05f,.08f,.17f), new(.45f,.57f,.70f), new(.46f,.55f,.64f), .95f),
         new(new(.13f,.11f,.10f), new(.30f,.14f,.08f), new(.36f,.37f,.42f), new(.12f,.10f,.09f), new(.2f,.13f,.09f), .35f, new(.10f,.075f,.07f), 0, new(.85f,.23f,.04f), new(.50f,.07f,.01f), new(1,.62f,.14f), 2.0f, new(1,.82f,.68f), 2.7f, new(.18f,.10f,.10f), new(.55f,.27f,.18f), new(.36f,.21f,.18f), .75f),
@@ -47,16 +47,16 @@ public partial class Terreno : Node3D
     }
     void Pintar()
     {
-        const int Q = 6; int iw = fw * Q, ih = fh * Q; var r = new float[iw * ih]; var b = new float[iw * ih];
+        const int Q = 6; int iw = fw * Q, ih = fh * Q; var r = new float[iw * ih]; var b = new float[iw * ih]; var f = new float[iw * ih]; // f: chão de mata
         void Blob(float[] a, float cx, float cy, float rad, float v) { for (int y = (int)(cy - rad); y <= cy + rad; y++) for (int x = (int)(cx - rad); x <= cx + rad; x++) if (x >= 0 && y >= 0 && x < iw && y < ih) { float d = Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / rad; if (d < 1) a[y * iw + x] = Mathf.Max(a[y * iw + x], v * (1 - Mathf.SmoothStep(.5f, 1f, d))); } }
         var cid = w.Nodes.Where(e => e.T == Core.K.City).ToList(); if (planeta == 0) foreach (var h in w.Builds.Where(e => e.T == Core.K.Hq)) foreach (var c in cid.OrderBy(c => World.Dist2(c, h)).Take(2)) // estradas velhas ligam as bases às cidades
         {
             int x = h.Cx, y = h.Oy > fh / 2 ? h.Oy - 1 : h.Oy + 4; var pts = new List<Vector2> { new(x, y) }; int guarda = 0; while (guarda++ < 300 && w.Map.Next(x, y, c.Ox, c.Oy, 4, Layer.Ground, 0, out int nx, out int ny)) { x = nx; y = ny; pts.Add(new(x, y)); }
             for (int k = 0; k < 5; k++) for (int i = 1; i < pts.Count - 1; i++) pts[i] = (pts[i - 1] + pts[i] * 2 + pts[i + 1]) / 4; for (int i = 1; i < pts.Count; i++) for (float t = 0; t < 1; t += .25f) { var p = pts[i - 1].Lerp(pts[i], t); Blob(r, (p.X + .5f) * Q, (p.Y + .5f) * Q, 6.5f, 1); }
         }
-        foreach (var n in w.Nodes) if (n.T is not (Core.K.Tree or Core.K.Carcass)) Blob(b, n.X * Q / 1000f, n.Y * Q / 1000f, n.D.Size * 4 + 3, n.T == Core.K.OilSpring ? .9f : .35f); foreach (var h in w.Builds) Blob(b, h.X * Q / 1000f, h.Y * Q / 1000f, 26, .25f);
+        foreach (var n in w.Nodes) if (n.T == Core.K.Tree) Blob(f, n.X * Q / 1000f, n.Y * Q / 1000f, 10, .8f); foreach (var n in w.Nodes) if (n.T is not (Core.K.Tree or Core.K.Carcass)) Blob(b, n.X * Q / 1000f, n.Y * Q / 1000f, n.D.Size * 4 + 3, n.T == Core.K.OilSpring ? .9f : .35f); foreach (var h in w.Builds) Blob(b, h.X * Q / 1000f, h.Y * Q / 1000f, 26, .25f);
         var rn = new RandomNumberGenerator { Seed = 9 }; for (int i = 0; i < 60; i++) Blob(b, rn.RandfRange(0, iw), rn.RandfRange(0, ih), rn.RandfRange(4, 12), rn.RandfRange(.2f, .55f));
-        var data = new byte[iw * ih * 3]; for (int i = 0; i < iw * ih; i++) { data[i * 3] = (byte)(r[i] * 255); data[i * 3 + 2] = (byte)(b[i] * 255); } Mask = Image.CreateFromData(iw, ih, false, Image.Format.Rgb8, data);
+        var data = new byte[iw * ih * 3]; for (int i = 0; i < iw * ih; i++) { data[i * 3] = (byte)(r[i] * 255); data[i * 3 + 1] = (byte)(f[i] * 255); data[i * 3 + 2] = (byte)(b[i] * 255); } Mask = Image.CreateFromData(iw, ih, false, Image.Format.Rgb8, data);
     }
     void Malha(Clima c)
     {
@@ -66,7 +66,7 @@ public partial class Terreno : Node3D
         for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { int a = j * (nx + 1) + i; ix[k++] = a; ix[k++] = a + 1; ix[k++] = a + nx + 1; ix[k++] = a + 1; ix[k++] = a + nx + 2; ix[k++] = a + nx + 1; }
         var ar = new Godot.Collections.Array(); ar.Resize((int)Mesh.ArrayType.Max); ar[(int)Mesh.ArrayType.Vertex] = v; ar[(int)Mesh.ArrayType.Normal] = n; ar[(int)Mesh.ArrayType.Index] = ix;
         var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, ar); var mat = Kit.Shader("terreno");
-        foreach (var (p, t) in new[] { ("dirt_a", "terra_a"), ("dirt_n", "terra_n"), ("dirt_h", "terra_h"), ("asf_a", "asfalto_a"), ("asf_n", "asfalto_n"), ("asf_h", "asfalto_h"), ("conc_n", "concreto_n"), ("conc_m", "concreto_m"), ("noise_t", "ruido") }) mat.SetShaderParameter(p, Kit.Tex(t));
+        foreach (var (p, t) in new[] { ("dirt_a", "terra_a"), ("dirt_n", "terra_n"), ("dirt_h", "terra_h"), ("asf_a", "asfalto_a"), ("asf_n", "asfalto_n"), ("asf_h", "asfalto_h"), ("noise_t", "ruido") }) mat.SetShaderParameter(p, Kit.Tex(t));
         foreach (var (p, x) in new (string, Variant)[] { ("mask", ImageTexture.CreateFromImage(Mask)), ("map_size", new Vector2(W, H)), ("margem", Margem), ("solo", c.Solo), ("mato_a", c.MatoA), ("mato_b", c.MatoB), ("mato", c.Mato), ("praia", c.Praia), ("frio", c.Frio) }) mat.SetShaderParameter(p, x); m.SurfaceSetMaterial(0, mat); AddChild(new MeshInstance3D { Mesh = m });
         var ag = Kit.Shader("agua"); foreach (var (p, x) in new (string, Variant)[] { ("raso", c.Raso), ("fundo", c.Fundo), ("espuma", c.Espuma), ("brilho", c.Brilho), ("margem", Margem), ("noise_t", Kit.Tex("ruido")), ("map_size", new Vector2(W, H)) }) ag.SetShaderParameter(p, x); AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(W * .5f, H * .5f), Material = ag }, Position = new(W / 2, Nivel, H / 2), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
@@ -94,7 +94,7 @@ public partial class Terreno : Node3D
         var mesh = st.Commit(); var mat = Kit.Shader("capim"); mat.SetShaderParameter("a", c.MatoA); mat.SetShaderParameter("b", c.MatoB); mat.SetShaderParameter("noise_t", Kit.Tex("ruido")); mesh.SurfaceSetMaterial(0, mat); const float B = 28; var ruido = new FastNoiseLite { Seed = 3, Frequency = .045f };
         for (float bz = -28; bz < H + 28; bz += B) for (float bx = -28; bx < W + 28; bx += B)
         {
-            var l = new List<Transform3D>(); int n = (int)(820 * Mathf.Min(1, c.Mato)); for (int i = 0; i < n; i++) { float x = bx + g.Randf() * B, z = bz + g.Randf() * B; if (Fundo(x, z) > .02f || ruido.GetNoise2D(x, z) < -.12f + g.Randf() * .3f - .15f) continue; int tx = (int)(x / T), tz = (int)(z / T); if (x > 0 && z > 0 && tx < fw && tz < fh && Mask.GetPixel((int)(x / T * 6), (int)(z / T * 6)) is var m && (m.R > .2f || m.B > .3f)) continue; float s = g.RandfRange(.6f, 1.25f); l.Add(new(Basis.FromEuler(new(0, g.Randf() * 6.3f, 0)).Scaled(new(s, s * g.RandfRange(.7f, 1.3f), s)), Chao(x, z) - new Vector3(0, .03f, 0))); }
+            var l = new List<Transform3D>(); int n = (int)(820 * Mathf.Min(1, c.Mato)); for (int i = 0; i < n; i++) { float x = bx + g.Randf() * B, z = bz + g.Randf() * B; if (Fundo(x, z) > .02f || ruido.GetNoise2D(x, z) < -.12f + g.Randf() * .3f - .15f) continue; int tx = (int)(x / T), tz = (int)(z / T); if (x > 0 && z > 0 && tx < fw && tz < fh && Mask.GetPixel((int)(x / T * 6), (int)(z / T * 6)) is var m && (m.R > .2f || m.G > .35f || m.B > .3f)) continue; float s = g.RandfRange(.6f, 1.25f); l.Add(new(Basis.FromEuler(new(0, g.Randf() * 6.3f, 0)).Scaled(new(s, s * g.RandfRange(.7f, 1.3f), s)), Chao(x, z) - new Vector3(0, .03f, 0))); }
             if (l.Count == 0) continue; var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = l.Count }; for (int i = 0; i < l.Count; i++) { mm.SetInstanceTransform(i, l[i]); mm.SetInstanceCustomData(i, new(g.Randf(), 0, 0)); } AddChild(new MultiMeshInstance3D { Multimesh = mm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 150 });
         }
     }
@@ -118,12 +118,12 @@ public partial class Terreno : Node3D
 
     void Luz(Clima c, bool leve)
     {
-        AddChild(new DirectionalLight3D { RotationDegrees = new(-40, -48, 0), LightColor = c.Sol, LightEnergy = c.ForcaSol, LightAngularDistance = .6f, ShadowEnabled = true, DirectionalShadowMaxDistance = leve ? 150 : 215, DirectionalShadowMode = leve ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits, ShadowBlur = 1.2f, LightVolumetricFogEnergy = 1.2f });
-        AddChild(new DirectionalLight3D { RotationDegrees = new(-42, 140, 0), LightColor = new(.5f, .66f, 1), LightEnergy = .45f, LightSpecular = 0 });
+        AddChild(new DirectionalLight3D { RotationDegrees = new(-34, -52, 0), LightColor = c.Sol, LightEnergy = c.ForcaSol, LightAngularDistance = .6f, ShadowEnabled = true, DirectionalShadowMaxDistance = leve ? 150 : 215, DirectionalShadowMode = leve ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits, ShadowBlur = 1.2f, LightVolumetricFogEnergy = 1.2f });
+        AddChild(new DirectionalLight3D { RotationDegrees = new(-42, 140, 0), LightColor = new(.5f, .66f, 1), LightEnergy = .32f, LightSpecular = 0 });
         var sky = new Sky { SkyMaterial = new ProceduralSkyMaterial { SkyTopColor = c.Topo, SkyHorizonColor = c.Horizonte, SkyCurve = .2f, GroundHorizonColor = c.Horizonte * .55f, GroundBottomColor = c.Horizonte * .2f, SunAngleMax = 25 } };
         AddChild(new WorldEnvironment { Environment = new Godot.Environment {
             BackgroundMode = Godot.Environment.BGMode.Sky, Sky = sky, AmbientLightSource = Godot.Environment.AmbientSource.Sky, AmbientLightEnergy = c.Amb, ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-            TonemapMode = Godot.Environment.ToneMapper.Agx, TonemapExposure = 1.15f, AdjustmentEnabled = true, AdjustmentContrast = 1.16f, AdjustmentSaturation = 1.12f,
+            TonemapMode = Godot.Environment.ToneMapper.Agx, TonemapExposure = 1.15f, AdjustmentEnabled = true, AdjustmentContrast = 1.18f, AdjustmentSaturation = 1.16f,
             SsaoEnabled = !leve, SsaoRadius = 1.6f, SsaoIntensity = 2.4f, SsaoPower = 1.4f, SsilEnabled = !leve, SsilIntensity = .7f, SsilRadius = 4,
             GlowEnabled = true, GlowIntensity = .7f, GlowBloom = .03f, GlowHdrThreshold = 1.15f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen,
             FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Depth, FogDepthBegin = 140, FogDepthEnd = 460, FogDepthCurve = 1.2f, FogDensity = .7f, FogLightColor = c.Neblina, FogSunScatter = .12f } });

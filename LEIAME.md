@@ -24,6 +24,8 @@ Para jogar: atalho "AI Nation WAR" na área de trabalho, ou `./jogar.sh`. A ajud
 - Filmar o clipe: `./filme.sh <pasta>` e `python3 Art/clipe.py <pasta> <saida.mp4>`
 - Gerar pacotes: `./empacotar.sh linux windows mac servidor`. Exige os modelos de exportação do Godot 4.8 .NET; Android exige também o SDK, e iPhone exige um Mac com Xcode.
 - Refazer a arte, dentro de `Art/`: `python3 texturas.py ../Game/tex`, `python3 sons.py ../Game/snd`, `blender -b -P modelos.py -- ../Game/models ../Game/ico`
+- Construções no acabamento da base: `blender -b --factory-startup -P Art/predios_hd.py -- [nomes]` (rodar depois de `modelos.py`, que ainda gera as versões antigas)
+- Inglês: tudo em `Game/src/Idioma.cs`. `AINW_IDIOMA=en AINW_FALTA=1` num teste de foto lista os textos sem tradução
   - `organico.py` tem as ferramentas de forma, `gente.py` pessoas, robôs e animais, `maquinas.py` veículos, aeronaves e navios
   - Pessoas (`pessoas.py`), animais (`bichos.py`) e humanoides (`androides.py`) são esculpidos por `escultura.py` e saem em `.corpo`: pele contínua com ossos. O andar é calculado em `Game/src/Visao.cs` (`Andar` e `Correr`)
   - Os números dos materiais mudam quando a lista de `organico.py` muda: refaça todos os modelos nesse caso

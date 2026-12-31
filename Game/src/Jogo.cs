@@ -174,12 +174,13 @@ public partial class Jogo : Node3D
         }
         Espalhar(resto, ponto, e => correr || e.D.IsWorker || e.T == K.Scout ? Cmd.Move : Cmd.March); Hud.Marca(ponto, cor, correr);
     }
-    void Espalhar(List<Entity> u, Vector2 ponto, Func<Entity, Cmd> cmd) { foreach (var g in u.GroupBy(e => e.D.Layer)) { var l = Vagas(ponto, g.Count(), g.Key); int i = 0; foreach (var e in g.OrderBy(e => new Vector2(e.X * Visao.M, e.Y * Visao.M).DistanceTo(ponto))) { if (l.Count == 0) break; var (x, y) = l[Math.Min(i++, l.Count - 1)]; Fila.Add(new(Eu, cmd(e), e.Id, x, y)); } } }
+    void Espalhar(List<Entity> u, Vector2 ponto, Func<Entity, Cmd> cmd) { foreach (var g in u.GroupBy(e => e.D.Layer)) { var l = Vagas(ponto, g.Count(), g.Key, g.Any(e => World.Body(e.D) >= 850) ? 2 : 1); int i = 0; // blindado ocupa quase dois quadros
+        foreach (var e in g.OrderBy(e => new Vector2(e.X * Visao.M, e.Y * Visao.M).DistanceTo(ponto))) { if (l.Count == 0) break; var (x, y) = l[Math.Min(i++, l.Count - 1)]; Fila.Add(new(Eu, cmd(e), e.Id, x, y)); } } }
     /// Quadros livres em volta do ponto, para o grupo não ir todo para o mesmo lugar.
-    List<(int, int)> Vagas(Vector2 p, int n, Layer c)
+    List<(int, int)> Vagas(Vector2 p, int n, Layer c, int passo = 1)
     {
         int cx = Math.Clamp((int)(p.X / Terreno.T), 0, W.Map.W - 1), cy = Math.Clamp((int)(p.Y / Terreno.T), 0, W.Map.H - 1); var r = new List<(int, int)>();
-        for (int d = 0; d < 40 && r.Count < Math.Max(1, n); d++) for (int y = cy - d; y <= cy + d; y++) for (int x = cx - d; x <= cx + d; x++) if (Math.Max(Math.Abs(x - cx), Math.Abs(y - cy)) == d && W.Map.Pass(x, y, c, Eu)) r.Add((x, y)); return r;
+        for (int d = 0; d < 40 && r.Count < Math.Max(1, n); d++) for (int y = cy - d; y <= cy + d; y++) for (int x = cx - d; x <= cx + d; x++) if (Math.Max(Math.Abs(x - cx), Math.Abs(y - cy)) == d && (x - cx) % passo == 0 && (y - cy) % passo == 0 && W.Map.Pass(x, y, c, Eu)) r.Add((x, y)); return r;
     }
     public void Pedir(Entity b, int q) { if (Hud.Falta(q, b) is { } f) { Hud.Aviso(f, true); return; } var pr = Minhas.Where(e => e.T == b.T && e.Done).OrderBy(e => e.Queue.Count + Fila.Count(c => c.Unit == e.Id)).FirstOrDefault() ?? b; Fila.Add(new(Eu, Cmd.Train, pr.Id, q)); Hud.Tocar("clique"); }
     public void Tropa() => Escolher(W.Units.Where(e => e.Owner == Eu && e.Inside == 0 && !e.D.IsWorker && e.T != K.Scout && e.D.Layer != Layer.Water && e.D.Capacity == 0).Select(e => e.Id), false);
@@ -224,9 +225,9 @@ public partial class Jogo : Node3D
 /// Preferências guardadas entre uma partida e outra.
 public static class Opcoes
 {
-    const string Arq = "user://opcoes.cfg"; public static float Musica = .7f, Efeitos = .9f; public static int Qualidade = OS.HasFeature("mobile") ? 0 : 2; public static bool Borda = true, Barras = true, Numeros = true; public static string Nome = "Jogador", Endereco = "", Chave = ""; public static int Nacao;
-    public static void Ler() { var c = new ConfigFile(); c.Load(Arq); T G<[MustBeVariant] T>(string k, T d) => c.GetValue("jogo", k, Variant.From(d)).As<T>(); Musica = G("musica", Musica); Efeitos = G("efeitos", Efeitos); Qualidade = G("qualidade", Qualidade); Borda = G("borda", Borda); Barras = G("barras", Barras); Numeros = G("numeros", Numeros); Nome = G("nome", Nome); Endereco = G("endereco", Endereco); Nacao = Math.Clamp(G("nacao", 0), 0, 7); Chave = G("chave", ""); if (Chave == "") { Chave = Guid.NewGuid().ToString("N")[..16]; Gravar(); } }
-    public static void Gravar() { var c = new ConfigFile(); foreach (var (k, v) in new (string, Variant)[] { ("musica", Musica), ("efeitos", Efeitos), ("qualidade", Qualidade), ("borda", Borda), ("barras", Barras), ("numeros", Numeros), ("nome", Nome), ("endereco", Endereco), ("nacao", Nacao), ("chave", Chave) }) c.SetValue("jogo", k, v); c.Save(Arq); }
+    const string Arq = "user://opcoes.cfg"; public static float Musica = .7f, Efeitos = .9f; public static int Qualidade = OS.HasFeature("mobile") ? 0 : 2; public static bool Borda = true, Barras = true, Numeros = true; public static string Nome = "Jogador", Endereco = "", Chave = "", Lingua = "pt"; public static int Nacao;
+    public static void Ler() { var c = new ConfigFile(); c.Load(Arq); T G<[MustBeVariant] T>(string k, T d) => c.GetValue("jogo", k, Variant.From(d)).As<T>(); Musica = G("musica", Musica); Efeitos = G("efeitos", Efeitos); Qualidade = G("qualidade", Qualidade); Borda = G("borda", Borda); Barras = G("barras", Barras); Numeros = G("numeros", Numeros); Nome = G("nome", Nome); Endereco = G("endereco", Endereco); Nacao = Math.Clamp(G("nacao", 0), 0, 7); Lingua = G("idioma", FileAccess.FileExists(Arq) || OS.GetEnvironment("AINW_TESTE") != "" || OS.GetLocaleLanguage() == "pt" ? "pt" : "en"); Idioma.Usar(OS.GetEnvironment("AINW_IDIOMA") is { Length: > 0 } li ? li : Lingua); Chave = G("chave", ""); if (Chave == "") { Chave = Guid.NewGuid().ToString("N")[..16]; Gravar(); } }
+    public static void Gravar() { var c = new ConfigFile(); foreach (var (k, v) in new (string, Variant)[] { ("musica", Musica), ("efeitos", Efeitos), ("qualidade", Qualidade), ("borda", Borda), ("barras", Barras), ("numeros", Numeros), ("nome", Nome), ("endereco", Endereco), ("nacao", Nacao), ("chave", Chave), ("idioma", Lingua) }) c.SetValue("jogo", k, v); c.Save(Arq); }
     static int Canal(string n) { int i = AudioServer.GetBusIndex(n); if (i >= 0) return i; AudioServer.AddBus(); i = AudioServer.BusCount - 1; AudioServer.SetBusName(i, n); return i; }
     public static void Aplicar(Jogo j)
     {

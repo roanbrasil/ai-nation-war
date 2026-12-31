@@ -131,7 +131,7 @@ namespace Cinzas.Core
             const Kls N = Kls.Node, Z = Kls.Animal;
             Nature(K.Tree, "Árvore", N, 1, "Dá madeira."); Nature(K.StoneMine, "Pedreira", N, 1, "Dá pedra, para muros e torres."); Nature(K.IronMine, "Mina de ferro", N, 1, "Dá ferro."); Nature(K.GoldMine, "Mina de ouro", N, 1, "Dá ouro."); Nature(K.SiliconMine, "Jazida de silício", N, 1, "Dá silício, a matéria dos chips."); Nature(K.GraphiteMine, "Mina de grafite", N, 1, "Dá grafite, que a refinaria transforma em grafeno."); Nature(K.UraniumMine, "Mina de urânio", N, 1, "Dá urânio, para a usina nuclear.");
             Nature(K.OilSpring, "Nascente de petróleo", N, 1, "Construa um poço de petróleo em cima.", 2); Nature(K.Carcass, "Carne", N, 1, "Dá comida.");
-            Nature(K.Deer, "Cervo", Z, 30, "Manso. Dá 120 de carne.", 1, 110); Nature(K.Boar, "Javali mutante", Z, 140, "Revida quando atacado. Dá 320 de carne.", 1, 125, 9); Nature(K.Wolf, "Lobo mutante", Z, 75, "Ataca quem chega perto. Dá 60 de carne.", 1, 165, 8);
+            Nature(K.Deer, "Cervo", Z, 30, "Manso. Dá 120 de carne.", 1, 110); Nature(K.Boar, "Javali mutante", Z, 70, "Revida quando atacado. Dá 320 de carne.", 1, 125, 2); Nature(K.Wolf, "Lobo mutante", Z, 32, "Ataca quem chega perto. Dá 60 de carne.", 1, 165, 2);
             Nature(K.City, "Cidade-prisão", N, 1, "Reféns das IAs rebeldes. Leve soldados até a cerca para libertar.", 4);
             // A frota adicional mantém os identificadores das partidas antigas.
             Unit(K.Truck, "Caminhão de passageiros", V, G, K.Factory, 1, 170, 185, 0, 0, 10, 140, C(iron: 65, oil: 22), "Leva até 10 passageiros por terra.", cap: 10, pop: 2);

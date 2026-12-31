@@ -79,7 +79,7 @@ namespace Cinzas.Core
             Log.Clear(); Blasts.Clear(); if (Over) return; Grid(); for (int i = 0; i < cmds.Count; i++) Apply(cmds[i]);
             if (Tick % 5 == 0) Vision(); if (Tick % 10 == 0) Economy();
             int n = Units.Count; for (int i = 0; i < n; i++) { var e = Units[i]; e.Fired = false; if (e.Inside == 0) { if (e.D.IsAnimal) Beast(e); else Act(e); } }
-            n = Builds.Count; for (int i = 0; i < n; i++) { Builds[i].Fired = false; Structure(Builds[i]); }
+            Apart(); n = Builds.Count; for (int i = 0; i < n; i++) { Builds[i].Fired = false; Structure(Builds[i]); }
             Damage(); Tick++;
         }
         void Grid() { foreach (var g in grid) g.Clear(); foreach (var e in Units) if (e.Inside == 0) grid[e.Cy / G * gw + e.Cx / G].Add(e); }
@@ -179,8 +179,8 @@ namespace Cinzas.Core
             if (e.Cool > 0) e.Cool--; var d = e.D;
             switch (e.Order)
             {
-                case Order.Move: if (Go(e, e.TX, e.TY, 1)) e.Order = Order.Idle; break;
-                case Order.March: { var f = Foe(e, d.Range, true); if (f != null) Fire(e, f); else if (Go(e, e.TX, e.TY, 1)) e.Order = Order.Idle; break; }
+                case Order.Move: if (Go(e, e.TX, e.TY, 1) || Crowd(e)) e.Order = Order.Idle; break;
+                case Order.March: { var f = Foe(e, d.Range, true); if (f != null) Fire(e, f); else if (Go(e, e.TX, e.TY, 1) || Crowd(e)) e.Order = Order.Idle; break; }
                 case Order.Idle: Idle(e); break;
                 case Order.Attack:
                 {
@@ -303,12 +303,50 @@ namespace Cinzas.Core
         {
             if (a.Cool > 0) a.Cool--; if (a.T == K.Deer && a.LastFoe != 0) { var h = Get(a.LastFoe); a.LastFoe = 0; if (h != null) { int dx = Math.Sign(a.X - h.X), dy = Math.Sign(a.Y - h.Y); a.TX = Clamp(a.Cx + dx * 4, Map.W); a.TY = Clamp(a.Cy + dy * 4, Map.H); a.Order = Order.Move; } }
             if (a.T == K.Boar && a.LastFoe != 0) { a.Target = a.LastFoe; a.LastFoe = 0; a.Order = Order.Attack; }
-            if (a.T == K.Wolf && a.Order != Order.Attack && (Tick + a.Id) % 5 == 0) { Entity? v = null; long bd = long.MaxValue; Near(a, 5, o => { if (o.Owner >= 0 && o.D.Layer == Layer.Ground && Dist2(a, o) < bd) { bd = Dist2(a, o); v = o; } }); if (v == null && a.LastFoe != 0) v = Get(a.LastFoe); if (v != null) Set(a, Order.Attack, v); }
+            if (a.T == K.Wolf && a.Order != Order.Attack && (Tick + a.Id) % 5 == 0) { Entity? v = null; long bd = long.MaxValue; Near(a, 4, o => { if (o.Owner >= 0 && o.D.Layer == Layer.Ground && Dist2(a, o) < bd) { bd = Dist2(a, o); v = o; } }); if (v == null && a.LastFoe != 0) v = Get(a.LastFoe); if (v != null) Set(a, Order.Attack, v); }
             if (a.Order == Order.Attack) { var t = Get(a.Target); if (t == null || t.Inside != 0 || t.D.IsBuilding || t.D.Layer != Layer.Ground || Math.Abs(a.Cx - a.HomeX) + Math.Abs(a.Cy - a.HomeY) > 14) { a.Order = Order.Move; a.TX = a.HomeX; a.TY = a.HomeY; a.LastFoe = 0; } else Fire(a, t); return; }
             if (a.Order == Order.Move) { if (Go(a, a.TX, a.TY, 1, a.T == K.Deer ? (a.LastFoe != 0 ? 110 : 42) : a.LastFoe != 0 ? 80 : 45)) a.Order = Order.Idle; return; }
             if ((Tick * 7 + a.Id * 131) % 150 == 0) { int h = Tick * 31 + a.Id * 17; a.TX = Clamp(a.HomeX + h % 5 - 2, Map.W); a.TY = Clamp(a.HomeY + h / 5 % 5 - 2, Map.H); a.Order = Order.Move; }
         }
         static int Clamp(int v, int m) => v < 1 ? 1 : v > m - 2 ? m - 2 : v;
+
+        // ---------- espaço entre as unidades ----------
+        /// Metade do espaço que a unidade ocupa, em milésimos de ladrilho.
+        public static int Body(Def d) => d.Class == Kls.Infantry ? 260 : d.Pop >= 2 || d.Layer != Layer.Ground ? 850 : d.Class == Kls.Robot ? 330 : 600;
+        static bool Busy(Entity e) => e.D.IsWorker && (e.Order == Order.Gather || e.Order == Order.Build);
+        int[] pushX = new int[64], pushY = new int[64];
+        /// Afasta quem ficou por cima de outro. O empurrão é menor que o passo, então ninguém trava em passagem estreita.
+        void Apart()
+        {
+            int n = Units.Count; if (pushX.Length < n) { pushX = new int[n * 2]; pushY = new int[n * 2]; }
+            for (int i = 0; i < n; i++)
+            {
+                pushX[i] = pushY[i] = 0; var e = Units[i]; if (e.Inside != 0 || e.D.IsAnimal || e.Hidden || Busy(e)) continue; int px = 0, py = 0, gx = e.Cx / G, gy = e.Cy / G;
+                for (int y = Math.Max(0, gy - 1); y <= Math.Min(gh - 1, gy + 1); y++) for (int x = Math.Max(0, gx - 1); x <= Math.Min(gw - 1, gx + 1); x++) foreach (var o in grid[y * gw + x])
+                {
+                    if (o == e || o.Inside != 0 || o.D.IsAnimal || o.Hidden || o.D.Layer != e.D.Layer || Busy(o)) continue; long min = Body(e.D) + Body(o.D), dx = e.X - o.X, dy = e.Y - o.Y, q = dx * dx + dy * dy; if (q >= min * min) continue;
+                    long len = Sqrt(q); if (len < 20) { int a = Math.Min(e.Id, o.Id) % 4, s = e.Id < o.Id ? 1 : -1; dx = (a == 1 ? 0 : a == 3 ? -7 : 10) * s; dy = (a == 0 ? 3 : a == 1 ? 10 : 7) * s; len = 10; q = 0; }
+                    long over = min - Sqrt(q); if (over < 40) continue; long k = over * Math.Max(1, o.D.Pop) / (Math.Max(1, e.D.Pop) + Math.Max(1, o.D.Pop)); px += (int)(dx * k / len); py += (int)(dy * k / len);
+                }
+                if (px == 0 && py == 0) continue; int cap = e.Order == Order.Idle || e.Fired || e.Cool > 0 ? 90 : Math.Max(20, e.D.Speed * 45 / 100); long l = Sqrt((long)px * px + (long)py * py); if (l > cap) { px = (int)(px * cap / l); py = (int)(py * cap / l); } pushX[i] = px; pushY[i] = py;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                if (pushX[i] == 0 && pushY[i] == 0) continue; var e = Units[i]; int x = e.X + pushX[i], y = e.Y + pushY[i]; bool Ok(int a, int b) => a >= 0 && b >= 0 && (a / Tile == e.Cx && b / Tile == e.Cy || Map.Pass(a / Tile, b / Tile, e.D.Layer, e.Owner) && Map.Pass(a / Tile, e.Cy, e.D.Layer, e.Owner) && Map.Pass(e.Cx, b / Tile, e.D.Layer, e.Owner));
+                if (Ok(x, y)) { e.X = x; e.Y = y; } else if (Ok(x, e.Y)) e.X = x; else if (Ok(e.X, y)) e.Y = y;
+            }
+        }
+        /// Verdadeiro quando um companheiro com o mesmo destino já parou ali e a unidade encostou nele.
+        bool Crowd(Entity e)
+        {
+            long hx = e.TX * Tile + 500 - e.X, hy = e.TY * Tile + 500 - e.Y; if (hx * hx + hy * hy > 64L * Tile * Tile) return false; int gx = e.Cx / G, gy = e.Cy / G;
+            for (int y = Math.Max(0, gy - 1); y <= Math.Min(gh - 1, gy + 1); y++) for (int x = Math.Max(0, gx - 1); x <= Math.Min(gw - 1, gx + 1); x++) foreach (var o in grid[y * gw + x])
+            {
+                if (o == e || o.Owner != e.Owner || o.Order != Order.Idle || o.Inside != 0 || o.D.IsWorker || o.D.Layer != e.D.Layer || o.TX != e.TX || o.TY != e.TY) continue;
+                long m = Body(e.D) + Body(o.D) + 120, dx = e.X - o.X, dy = e.Y - o.Y; if (dx * dx + dy * dy <= m * m) return true;
+            }
+            return false;
+        }
 
         // ---------- movimento ----------
         bool GoTo(Entity e, Entity t) => !Go(e, t.D.Size > 1 ? t.Ox : t.Cx, t.D.Size > 1 ? t.Oy : t.Cy, t.D.Size);

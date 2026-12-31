@@ -78,6 +78,13 @@ public class WorldTests
         Assert.Equal(distancia==0 ? 0 : 16,t.Kills);
         Assert.Equal(t.D.Hp*(100+12*patente)/100,w.MaxHp(t));
     }
+    [Theory, InlineData(K.Worker, K.Boar, 1), InlineData(K.Worker, K.Wolf, 2), InlineData(K.Rifle, K.Boar, 1), InlineData(K.Rifle, K.Wolf, 3)]
+    public void Bicho_nao_mata_quem_revida(K quem, K bicho, int quantos)
+    {
+        var w = Vazio(); var u = w.Add(0, quem, 20, 14); var b = Enumerable.Range(0, quantos).Select(i => w.Add(-1, bicho, 21, 14 + i)).ToList();
+        foreach (var x in b) { for (int t = 0; t < 600 && x.Hp > 0; t += 10) Roda(w, 10, new Command(0, Cmd.Attack, u.Id, x.Id)); Assert.True(x.Hp <= 0); }
+        Assert.True(u.Hp > 0); if (quem == K.Rifle) Assert.True(u.Hp > w.MaxHp(u) * (quantos == 1 ? 7 : 5) / 10, $"vida {u.Hp}");
+    }
     [Fact] public void Transporte_embarca_e_desembarca() { var w = Vazio(); var h = w.Add(0, K.AirLift, 12, 12); var s = w.Add(0, K.Rifle, 13, 12); var t = w.Add(0, K.Tank, 14, 12); Roda(w, 30, new(0, Cmd.Board, s.Id, h.Id), new(0, Cmd.Board, t.Id, h.Id)); Assert.Equal(h.Id, s.Inside); Assert.Equal(0, t.Inside); Roda(w, 200, new Command(0, Cmd.Unload, h.Id, 25, 20)); Assert.Equal(0, s.Inside); Assert.InRange(s.Cx, 23, 27); }
     [Fact] public void Transporte_destruido_leva_a_carga() { var w = Vazio(); var h = w.Add(0, K.Apc, 12, 12); var s = w.Add(0, K.Rifle, 13, 12); Roda(w, 20, new Command(0, Cmd.Board, s.Id, h.Id)); h.Hp = 1; w.Add(1, K.Tank, 14, 12); Roda(w, 60); Assert.Null(w.Get(h.Id)); Assert.Null(w.Get(s.Id)); }
     [Fact] public void Usina_nuclear_destruida_explode() { var w = Vazio(); var n = w.Add(1, K.Nuclear, 15, 12); n.Amount = 1; n.Hp = 1; var perto = w.Add(1, K.Rifle, 20, 13); var c = w.Add(0, K.Artillery, 6, 13); Roda(w, 120, new Command(0, Cmd.Attack, c.Id, n.Id)); Assert.Null(w.Get(n.Id)); Assert.Null(w.Get(perto.Id)); }
@@ -95,6 +102,22 @@ public class WorldTests
         var p = new Partida(Partida.Comeco(5, 1, 1, [0, 1, 2], 1, 0)); var u = p.W.Units.First(x => x.Owner == 0); for (int i = 0; i < 3000; i++) { if (i == 1500) p.Linha("F|0"); if (i == 2200) p.Linha("V|0"); p.Tick(i % 200 == 7 ? [new Command(0, Cmd.Move, u.Id, 20 + i / 100, 80)] : []); } Assert.Equal(p.W.Hash(), Partida.Carregar(p.Salvar()).W.Hash());
     }
     [Fact] public void Perder_o_centro_de_comando_encerra() { var w = Vazio(); var h = w.Builds.Find(b => b.Owner == 1)!; h.Hp = 1; var c = w.Add(0, K.Artillery, 25, 25); Roda(w, 60, new Command(0, Cmd.Attack, c.Id, h.Id)); Assert.True(w.Over); Assert.Equal(0, w.Winner); }
+    static double Perto(IEnumerable<Entity> l) { var a = l.ToList(); double m = 1e9; for (int i = 0; i < a.Count; i++) for (int j = i + 1; j < a.Count; j++) m = Math.Min(m, Math.Sqrt(Math.Pow(a[i].X - a[j].X, 2) + Math.Pow(a[i].Y - a[j].Y, 2))); return m; }
+    [Theory, InlineData(K.Tank, 9), InlineData(K.HeavyBot, 6), InlineData(K.Rifle, 14), InlineData(K.Gunship, 6)] public void Tropa_no_mesmo_destino_nao_se_amontoa(K k, int n)
+    {
+        var w = Vazio(); var l = Enumerable.Range(0, n).Select(i => w.Add(0, k, 12 + i % 3, 10 + i / 3)).ToList(); Roda(w, 500, l.Select(e => new Command(0, Cmd.March, e.Id, 26, 16)).ToArray());
+        Assert.All(l, e => Assert.Equal(Order.Idle, e.Order)); Assert.True(Perto(l) >= World.Body(l[0].D) * 2 * 85 / 100, $"distância {Perto(l)}"); Assert.All(l, e => Assert.True(Math.Abs(e.Cx - 26) + Math.Abs(e.Cy - 16) <= 10, $"{e.Cx},{e.Cy}"));
+    }
+    [Fact] public void Tanques_atacando_o_mesmo_alvo_mantem_distancia()
+    {
+        var w = Vazio(); var a = w.Add(1, K.Hq, 28, 12); a.Hp = 1 << 26; var l = Enumerable.Range(0, 8).Select(i => w.Add(0, K.Tank, 10 + i % 2, 10 + i / 2)).ToList(); Roda(w, 400, l.Select(e => new Command(0, Cmd.Attack, e.Id, a.Id)).ToArray()); Assert.True(Perto(l) >= 1300, $"distância {Perto(l)}"); Assert.True(a.Hp < 1 << 26);
+    }
+    [Fact] public void Tanques_se_cruzam_em_passagem_estreita()
+    {
+        var w = Vazio(); for (int y = 0; y < 30; y++) if (y != 15) w.Add(0, K.Wall, 20, y); var a = Enumerable.Range(0, 3).Select(i => w.Add(0, K.Tank, 13, 13 + i * 2)).ToList(); var b = Enumerable.Range(0, 3).Select(i => w.Add(0, K.Tank, 27, 13 + i * 2)).ToList();
+        Roda(w, 700, a.Select(e => new Command(0, Cmd.Move, e.Id, 30, 15)).Concat(b.Select(e => new Command(0, Cmd.Move, e.Id, 10, 15))).ToArray()); Assert.All(a, e => Assert.True(e.Cx > 21, $"{e.Cx}")); Assert.All(b, e => Assert.True(e.Cx < 19, $"{e.Cx}"));
+        Assert.All(w.Units, e => Assert.True(w.Map.Pass(e.Cx, e.Cy, e.D.Layer, e.Owner)));
+    }
 }
 public class RedeTests
 {
