@@ -47,7 +47,8 @@ public partial class Jogo : Node3D
     public void Carregar(string nome) { using var f = FileAccess.Open($"{Pasta}/{nome}.ainw", FileAccess.ModeFlags.Read); try { var p = Partida.Carregar(f.GetAsText()); Rede?.Dispose(); Rede = null; Abrir(p); Rodando = true; Hud.EmJogo(); Hud.Aviso("Partida carregada"); } catch (Exception e) { GD.PrintErr(e); Hud.Aviso("Este arquivo não abre nesta versão", true); } }
 
     // ---------- tempo ----------
-    void Passo(List<Command> c, bool mudo = false) { P.Tick(c); desdeTick = 0; Sincronizar(mudo); if (Rede != null && W.Tick % 100 == 0) Rede.Mandar($"H|{W.Tick}|{W.Hash()}"); }
+    public double TRegras, TSinc, TAnim, TResto, THud; static double Rel => System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0 / System.Diagnostics.Stopwatch.Frequency; // ms gastos em cada parte, para o teste de velocidade
+    void Passo(List<Command> c, bool mudo = false) { double r0 = Rel; P.Tick(c); double r1 = Rel; TRegras += r1 - r0; desdeTick = 0; Sincronizar(mudo); TSinc += Rel - r1; if (Rede != null && W.Tick % 100 == 0) Rede.Mandar($"H|{W.Tick}|{W.Hash()}"); }
     void Sincronizar(bool mudo)
     {
         foreach (var l in new[] { W.Units, W.Builds }) foreach (var e in l) Um(e, mudo); foreach (var e in W.Nodes) if (e.T is K.City or K.OilSpring or K.Carcass) Um(e, mudo);
@@ -73,10 +74,13 @@ public partial class Jogo : Node3D
         if (P == null) return; float dt = (float)dd; desdeTick += dd * Velocidade; if (Rede != null) LerRede();
         else if (Rodando && !Pausado) { acum += Math.Min(dd, .25) * Velocidade; while (acum >= .1 && Rodando) { acum -= .1; var c = Fila; Fila = new(); Passo(c); } if (!Vitrine && (ultAuto += dd) > 180) { ultAuto = 0; Salvar("automatico"); } }
         if (Vitrine) { Cam.Yaw += dt * .035f; if (W.Tick > 15000 || W.Over) { AbrirVitrine(); return; } if (W.Tick % 200 == 0) { var l = V.Values.Where(v => v.E.Fired).ToList(); if (l.Count > 0) Cam.Alvo = l[l.Count / 2].Pos; } }
-        Afastar(dt); float a = Rede != null ? Mathf.Min(1, (float)(desdeTick / .1)) : (float)(acum / .1); float vd = Pausado ? .0001f : dt * (Rodando ? Velocidade : 1); Sons(dt); Ter.Atualizar(dt); Nev.Avancar(dt);
-        foreach (var v in V.Values) { if (!v.Visible) continue; Vector2? mira = null; var e = v.E; if (e.Cool > 0 && e.ShotAt != 0 && e.D.Dmg > 0 && e.Order != Order.Gather && V.TryGetValue(e.ShotAt, out var t)) mira = t.Pos; else if (e.D.IsWorker && e.Order is Order.Gather or Order.Build && e.Cool > 0 && W.Get(e.Target) is { } q) mira = new(q.X * Visao.M, q.Y * Visao.M); v.Selecionada = Sel.Contains(e.Id); v.Atualizar(vd, a, mira); }
-        Fantasma();
+        double r0 = Rel; Afastar(dt); float a = Rede != null ? Mathf.Min(1, (float)(desdeTick / .1)) : (float)(acum / .1); float vd = Pausado ? .0001f : dt * (Rodando ? Velocidade : 1); Sons(dt); Ter.Atualizar(dt); Nev.Avancar(dt); double r1 = Rel; TResto += r1 - r0;
+        var fr = Cam.GetFrustum(); if (pl.Length != fr.Count) pl = new Plane[fr.Count]; for (int i = 0; i < pl.Length; i++) pl[i] = fr[i]; quadro++;
+        foreach (var v in V.Values) { if (!v.Visible) continue; v.NaTela = v.Aparece(pl); v.Atraso += vd; if (!v.NaTela && (quadro + v.E.Id) % 6 != 0) continue; float vdt = v.Atraso; v.Atraso = 0; Vector2? mira = null; // fora da tela, anima um quadro em cada seis
+            var e = v.E; if (e.Cool > 0 && e.ShotAt != 0 && e.D.Dmg > 0 && e.Order != Order.Gather && V.TryGetValue(e.ShotAt, out var t)) mira = t.Pos; else if (e.D.IsWorker && e.Order is Order.Gather or Order.Build && e.Cool > 0 && W.Get(e.Target) is { } q) mira = new(q.X * Visao.M, q.Y * Visao.M); v.Selecionada = Sel.Contains(e.Id); v.Atualizar(vdt, a, mira); }
+        TAnim += Rel - r1; Fantasma();
     }
+    Plane[] pl = []; int quadro;
     float tSom; void Sons(float dt) { if ((tSom += dt) < .55f || Pausado) return; tSom = 0; foreach (var v in V.Values) if (v.Visible && v.E.T == K.Worker && v.E.Order == Order.Gather && v.E.Cool > 0 && W.Get(v.E.Target) is { } n && v.Pos.DistanceTo(Cam.Alvo) < 45 && GD.Randf() < .4f) { bool m = n.T == K.Tree; if (n.D.IsNode && n.T != K.Carcass) { Fx.Som(m ? "machado" : "picareta", v.Position, -13); Fx.Lascas(Terreno.Chao(n.X * Visao.M, n.Y * Visao.M) + Vector3.Up * .9f, m ? new(.35f, .22f, .12f) : new(.4f, .39f, .37f)); } } }
     void LerRede()
     {

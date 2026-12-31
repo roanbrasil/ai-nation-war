@@ -5,7 +5,7 @@ using K = Cinzas.Core.K;
 public partial class Visao : Node3D
 {
     public const float M = Terreno.T / World.Tile;
-    public Entity E = null!; public World W = null!; public Vector2 De, Para, Desvio, Pos; public float Raio, AlturaTotal, Giro, Voo; public bool Selecionada, Predio, JaVista; public string Modelo = "";
+    public Entity E = null!; public World W = null!; public Vector2 De, Para, Desvio, Pos; public float Raio, AlturaTotal, Giro, Voo; public bool Selecionada, Predio, JaVista, NaTela = true; public float Atraso; public string Modelo = "";
     float anda, recuo, tempo, passo, esc = 1, L1, L2, altura, porta, inclina; int dono = -9; Vector2 antes; float? miraYaw; Node3D? corpo, arma, gira, carga, miolo, andaime; readonly List<Node3D> rotores = new(), rodas = new(); readonly List<Perna> pernas = new(); MultiMeshInstance3D? refens; MeshInstance3D anel = null!; Node3D? fogo; char tipo; float comp;
     static readonly Dictionary<int, ShaderMaterial> aneis = new();
     sealed class Perna { public Vector3 Quadril, Casa, Pe, PeDe, PePara; public float T = 1; public int Grupo; public MeshInstance3D A = null!, B = null!; }
@@ -245,6 +245,8 @@ public partial class Visao : Node3D
     public void Recuar() => recuo = 1;
     static float Vira(float a, float b, float t) => a + Mathf.Wrap(b - a, -Mathf.Pi, Mathf.Pi) * Mathf.Clamp(t, 0, 1);
 
+    /// Dentro do que a câmera mostra, com folga para a sombra e a barra de vida.
+    public bool Aparece(Plane[] pl) { float r = Raio + AlturaTotal + 6; var c = new Vector3(Pos.X, Voo + AlturaTotal * .5f, Pos.Y); foreach (var q in pl) if (q.DistanceTo(c) > r) return false; return true; }
     public void Atualizar(float dt, float a, Vector2? alvo)
     {
         tempo += dt; if (dono != E.Owner && dono != -9) Pintar(); recuo = Mathf.Max(0, recuo - dt * 6); if (!Predio) { var bruto = De.Lerp(Para, a) + Desvio; if (tipo is 'g' or 'b' && dt > 0 && bruto.DistanceTo(Pos) < 6) Pos = Pos.Lerp(bruto, 1 - Mathf.Exp(-dt * 8)); else Pos = bruto; } // curva suave em vez de quinas no caminho

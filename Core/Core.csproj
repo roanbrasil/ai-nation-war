@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- netstandard2.1: serve ao Godot, aos testes e às simulações -->
-  <PropertyGroup><TargetFramework>netstandard2.1</TargetFramework><LangVersion>latest</LangVersion><Nullable>enable</Nullable><RootNamespace>Cinzas.Core</RootNamespace><AssemblyName>Cinzas.Core</AssemblyName><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
+  <PropertyGroup>
+    <Optimize>true</Optimize><TargetFramework>netstandard2.1</TargetFramework><LangVersion>latest</LangVersion><Nullable>enable</Nullable><RootNamespace>Cinzas.Core</RootNamespace><AssemblyName>Cinzas.Core</AssemblyName><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
 </Project>
