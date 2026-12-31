@@ -24,13 +24,13 @@ if (args.Length > 0 && args[0] == "eras")
     }
     return;
 }
-// "duelo <1ª semente> <partidas> <linhas> [nível]": adversário novo contra o antigo, trocando de lado; "novo ...": novo contra novo; "antigo ...": antigo contra antigo; "facil ...": normal (NOVO) contra fácil (ANTIGO)
-if (args.Length > 0 && args[0] is "duelo" or "novo" or "antigo" or "facil")
+// "duelo <1ª semente> <partidas> <linhas> [nível]": adversário novo contra o antigo, trocando de lado; "novo ...": novo contra novo; "antigo ...": antigo contra antigo; "facil ...": normal (NOVO) contra fácil (ANTIGO); "dificil ...": difícil (NOVO) contra normal (ANTIGO)
+if (args.Length > 0 && args[0] is "duelo" or "novo" or "antigo" or "facil" or "dificil")
 {
-    int d0 = int.Parse(args[1]), lv = args.Length > 4 ? int.Parse(args[4]) : 1; bool fa = args[0] == "facil", du = args[0] == "duelo" || fa;
+    bool di = args[0] == "dificil"; int d0 = int.Parse(args[1]), lv = args.Length > 4 ? int.Parse(args[4]) : di ? 2 : 1; bool fa = args[0] == "facil" || di, du = args[0] == "duelo" || fa;
     Parallel.For(d0, d0 + int.Parse(args[2]), new ParallelOptions { MaxDegreeOfParallelism = int.Parse(args[3]) }, s =>
     {
-        int me = s % 2, na = s % N, nb = (s + 1 + s / N % (N - 1)) % N; var w = MapGen.Create((uint)s, [na, nb]); Bot a = new(du ? me : 0, (uint)s, lv), b = new(1, (uint)s, lv); var v = new Cinzas.Antigo.BotAntigo(1 - me, (uint)s, lv); var easy = new Bot(1 - me, (uint)s, 0); var v2 = args[0] == "antigo" ? new Cinzas.Antigo.BotAntigo(me, (uint)s, lv) : null;
+        int me = s % 2, na = s % N, nb = (s + 1 + s / N % (N - 1)) % N; var w = MapGen.Create((uint)s, [na, nb]); Bot a = new(du ? me : 0, (uint)s, lv), b = new(1, (uint)s, lv); var v = new Cinzas.Antigo.BotAntigo(1 - me, (uint)s, lv); var easy = new Bot(1 - me, (uint)s, di ? 1 : 0); var v2 = args[0] == "antigo" ? new Cinzas.Antigo.BotAntigo(me, (uint)s, lv) : null;
         while (!w.Over && w.Tick < Limit) w.Step((v2 != null ? v2.Think(w).Concat(v.Think(w)) : fa ? a.Think(w).Concat(easy.Think(w)) : du ? a.Think(w).Concat(v.Think(w)) : a.Think(w).Concat(b.Think(w))).ToList());
         int Hq(int i) => w.Builds.Find(b => b.T == K.Hq && b.Owner == i)?.Hp ?? 0;
         Console.WriteLine($"{args[0]} {s} {w.Tick / 600.0:F1} {(w.Winner < 0 ? "-" : !du ? $"lado{w.Winner}" : w.Winner == me ? "NOVO" : "ANTIGO")} perdas {w.P[me].Lost}/{w.P[1 - me].Lost} base {Hq(me)}/{Hq(1 - me)} pop {w.P[me].Pop}/{w.P[1 - me].Pop} era {w.P[me].Era}/{w.P[1 - me].Era}");

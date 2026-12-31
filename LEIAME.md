@@ -94,3 +94,5 @@ Comparar variações com as mesmas sementes: `dotnet run -c Release --project Si
 Ele reúne a tropa a uns 11 quadrados da base, sai em grupo, faz os da frente esperarem os atrasados, conta tropas e torres à vista e recua quando a luta está perdida. Na porta inimiga, sem defesa por perto, vai direto ao centro de comando. Guarda material raro para artilharia e canhão de trilho e abre mais fábricas quando sobra ferro. O nível fácil tem menos operários, eras mais tarde e exército limitado. Tudo em `Core/Bot.cs`.
 
 Medido em 2026-12-31 em 24 mapas que não foram usados nos ajustes (sementes 201 a 224, 2 nações, limite de 45 minutos): o antigo terminava 11 partidas, 38,5 min em média; o novo termina 23, 26,0 min. Novo contra antigo: 12 vitórias, 7 derrotas, 5 sem fim. Para repetir: `dotnet run -c Release --project Sim -- novo 201 24 4` (ou `antigo`, `duelo`, `facil`; o quinto número é o nível).
+
+Difícil contra normal, medido em 2026-12-31 em 24 mapas (sementes 301 a 324): 16 vitórias do difícil, 4 do normal e 4 sem fim em 45 minutos; 30,7 min em média. Para repetir: `dotnet run -c Release --project Sim -- dificil 301 24 4`.
