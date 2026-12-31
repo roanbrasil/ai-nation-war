@@ -73,4 +73,14 @@ public class ModosTests
         var a = new Partida(Partida.Comeco(s, 1, 1, [0, 3, 5], 1, 0, modo)); var u = a.W.Units.First(x => x.Owner == 0 && x.T == K.Worker); while (a.W.Tick < 3000 && !a.W.Over) a.Tick(a.W.Tick == 50 ? [new Command(0, Cmd.Move, u.Id, u.Cx + 2, u.Cy)] : []); var b = Partida.Carregar(a.Salvar()); Assert.Equal(modo, b.W.Modo); Assert.Equal(a.W.Hash(), b.W.Hash());
     }
     [Fact] public void Partida_salva_na_versao_anterior_abre_como_conquista() { var p = Partida.Carregar("COMECA7|5|0|1|0,3|1|0\nFIM|300\n"); Assert.Equal(World.Conquista, p.W.Modo); Assert.Equal(300, p.W.Tick); }
+
+    // ---------- rede ----------
+    static async Task<string> Espera(Cliente c, string pre) { for (int i = 0; i < 1000; i++) { while (c.Chegou.TryDequeue(out var l)) if (l.StartsWith(pre)) return l; await Task.Delay(10); } throw new Exception($"não chegou {pre}"); }
+    [Theory, InlineData(World.Controle), InlineData(World.Colonias)] public async Task Quatro_pessoas_em_sincronia_nos_modos_novos(int modo)
+    {
+        using var s = new Servidor(0) { IntervaloMs = 4 }; var c = new List<Cliente>(); for (int i = 0; i < 4; i++) { c.Add(new Cliente("127.0.0.1", s.PortaReal, $"P{i}", $"modo{i}")); await Espera(c[i], "SALA"); }
+        c[0].Mandar($"MODO|{modo}"); await Task.Delay(100); foreach (var x in c) x.Mandar("PRONTO|1"); var p = new List<Partida>(); foreach (var x in c) p.Add(new Partida(await Espera(x, "COMECA"))); Assert.All(p, x => Assert.Equal(modo, x.W.Modo));
+        async Task Ate(int i, int t) { for (int k = 0; k < 6000 && p[i].W.Tick < t; k++) { while (p[i].W.Tick < t && c[i].Chegou.TryDequeue(out var l)) { Assert.False(l.StartsWith("DESSINC")); if (l[0] is 'T' or 'F' or 'V') p[i].Linha(l); if (p[i].W.Tick % 60 == 5) { var u = p[i].W.Units.Find(q => q.Owner == i); if (u != null) c[i].Ordens([new Command(0, Cmd.Move, u.Id, 50 + i, 50 + p[i].W.Tick % 9)]); } } await Task.Delay(2); } }
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(i => Task.Run(() => Ate(i, 1200)))); Assert.All(p, x => Assert.Equal(1200, x.W.Tick)); Assert.Single(p.Select(x => x.W.Hash()).Distinct()); Assert.Contains(p[0].Historia, h => h.Contains("|3,") || h.Contains(";3,")); foreach (var x in c) x.Dispose();
+    }
 }
