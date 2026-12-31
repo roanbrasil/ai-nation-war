@@ -9,7 +9,7 @@ public partial class Autoteste : Node
     void Foto(string f) { GetViewport().GetTexture().GetImage().SavePng(f); GD.Print($"foto {f} tick {J.P?.W.Tick}"); }
     async Task Rodar()
     {
-        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "catalogo": Catalogo(); break; case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "bases": await Bases(a[1]); break; case "passo": await PassoLado(a); break; case "combate": await Combate(a[1]); break; case "conserto": await Conserto(a[1]); break; case "eras": await Eras(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
+        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "catalogo": Catalogo(); break; case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "bases": await Bases(a[1]); break; case "passo": await PassoLado(a); break; case "combate": await Combate(a[1]); break; case "conserto": await Conserto(a[1]); break; case "vida": await Vida(a[1]); break; case "eras": await Eras(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
         GD.Print("FIM"); GetTree().Quit(falhas > 0 ? 1 : 0);
     }
     void Catalogo()
@@ -97,6 +97,19 @@ public partial class Autoteste : Node
         tq.Hp = w.MaxHp(tq); J.Escolher([op.Id], false); J.Modo = Modo.Reparar; await Clique(Tela(so)); Ok(J.Modo == Modo.Reparar, "operário não cura gente"); J.Cancelar();
     }
     /// A base muda de cara a cada era; a inimiga só quando é vista.
+    /// Fumaça, solda e peças que se mexem: só quando há trabalho.
+    async Task Vida(string pasta)
+    {
+        J.Local(0, 0, 1, 0, 7); await Ticks(3); var w = J.W; var b = J.Base!; int s = b.Cy > w.Map.H / 2 ? -1 : 1, l = b.Cx > w.Map.W / 2 ? -1 : 1; J.Meu.Era = 3; J.Meu.Cap = 60;
+        Entity Por(K k, int x, int y) => w.Add(0, k, b.Cx + x * l, b.Cy + y * s);
+        Por(K.Nuclear, 7, -1); var termica = Por(K.Thermal, 7, 4); var refino = Por(K.Refinery, 3, 6); var robo = Por(K.Robotics, -1, 6); var fab = Por(K.Factory, 7, 9); Por(K.Cyber, 3, 10); Por(K.Radar, -1, 10); Por(K.Laser, 0, 13); Por(K.AntiAir, 3, 14); var quartel = Por(K.Barracks, 11, 2); for (int i = 0; i < 4; i++) Por(K.Solar, 11, 6 + i * 2);
+        J.Hud.EmJogo(); J.Nev.Ligada = false; J.Cam.Livre = false; J.Meu.Res[(int)Res.Oil] = 0; await Ticks(45); await Quadros(12);
+        async Task Olhar(Entity e, float z, string f) { J.Cam.Alvo = J.V[e.Id].Pos; J.Cam.Zoom = z; J.Cam.Pular(); await Quadros(6); Foto($"{pasta}/{f}.png"); }
+        Ok(!J.V[termica.Id].Soprando, "termelétrica sem óleo não solta fumaça"); Ok(!J.V[robo.Id].Soprando && !J.V[fab.Id].Soprando, "robótica e fábrica paradas não soldam"); float g0 = J.V[robo.Id].Gesto; await Quadros(20); Ok(J.V[robo.Id].Gesto == g0, "braços parados sem produção");
+        var poco = Por(K.OilRig, 6, 13); Rico(); await Ticks(5); J.Fila.Add(new(0, Cmd.Train, robo.Id, (int)K.Humanoid)); J.Fila.Add(new(0, Cmd.Train, fab.Id, (int)K.Tank)); await Ticks(45); J.Cam.Alvo = J.V[robo.Id].Pos; J.Cam.Zoom = 60; J.Cam.Pular(); await Quadros(30);
+        Ok(J.V[termica.Id].Soprando, "termelétrica com óleo solta fumaça"); Ok(robo.Queue.Count > 0 && J.V[robo.Id].Soprando, "robótica produzindo solda"); Ok(J.V[robo.Id].Gesto != g0, "braços trabalham"); Ok(fab.Queue.Count > 0 && J.V[fab.Id].Soprando, "fábrica produzindo solda"); Ok(J.V[poco.Id].Soprando, "poço com chama de alívio");
+        await Olhar(refino, 62, "vida1"); await Olhar(robo, 26, "vida2"); await Olhar(termica, 32, "vida3"); await Olhar(poco, 30, "vida4"); await Olhar(fab, 24, "vida5"); await Olhar(w.Builds.First(q => q.T == K.Cyber && q.Owner == 0), 26, "vida6");
+    }
     async Task Eras(string pasta)
     {
         var tropa = new List<Entity>(); J.Local(0, 0, 1, 0, 7); await Ticks(3); var w = J.W; var b = J.Base!; var ini = w.Builds.First(q => q.T == K.Hq && q.Owner == 1); int s = b.Cy > w.Map.H / 2 ? -1 : 1, l = b.Cx > w.Map.W / 2 ? -1 : 1;
@@ -120,6 +133,7 @@ public partial class Autoteste : Node
         // tempo de processador por linha de execução: não muda quando outros programas disputam a máquina
         static Dictionary<string, long> Linhas() { var r = new Dictionary<string, long>(); foreach (var d in System.IO.Directory.GetDirectories("/proc/self/task")) try { var x = System.IO.File.ReadAllText(d + "/schedstat").Split(' '); r[System.IO.Path.GetFileName(d) + " " + System.IO.File.ReadAllText(d + "/comm").Trim()] = long.Parse(x[0]); } catch (Exception) { } return r; }
         async Task Mede(string n) { await Quadros(20); J.TRegras = J.TSinc = J.TAnim = J.TResto = J.THud = 0; int t0 = J.W.Tick; var antes = Linhas(); int k = 0; double cpu = 0, gpu = 0, pr = 0; var q = new List<double>(); ulong u = Time.GetTicksUsec(), fim = u + 2_500_000; while (Time.GetTicksUsec() < fim) { await Quadros(1); ulong x = Time.GetTicksUsec(); q.Add((x - u) / 1000.0); u = x; k++; cpu += RenderingServer.ViewportGetMeasuredRenderTimeCpu(rid); gpu += RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid); pr += Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000; } var dep = Linhas(); GD.Print($"   cpu/quadro {n}: " + string.Join(", ", dep.Select(x => (x.Key, V: (x.Value - antes.GetValueOrDefault(x.Key)) / 1e6 / k)).OrderByDescending(x => x.V).Take(5).Select(x => $"{x.Key} {x.V:F1} ms")) + $"; regras {J.TRegras / k:F1} ({J.TRegras / Math.Max(1, J.W.Tick - t0):F1} por tick), tela do tick {J.TSinc / k:F1}, animação {J.TAnim / k:F1}, resto {J.TResto / k:F1}, painel {J.THud / k:F1}"); q.Sort(); GD.Print($"quadros/s {1000 / q.Average():F0} {n}: 1% piores {1000 / q[^(k / 100 + 1)]:F0}, processo {pr / k:F1} ms, desenho cpu {cpu / k:F1} ms, placa {gpu / k:F1} ms, chamadas {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}, objetos {Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame)}, tri {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame):N0}"); }
+        if (OS.GetEnvironment("AINW_FUMO") == "1") { J.Cam.Zoom = 80; J.Cam.Pular(); GD.Print($"prédios soprando: {J.V.Values.Count(v => v.Soprando)}"); for (int i = 0; i < 6; i++) { Visao.SemSopro = i % 2 == 1; await Quadros(20); GD.Print($"soprando agora: {J.V.Values.Count(v => v.Soprando)}"); await Mede(Visao.SemSopro ? "sem fumaça" : "com fumaça"); } return; }
         foreach (float z in new[] { 34f, 80f }) { J.Cam.Zoom = z; J.Cam.Pular(); await Mede($"zoom {z}"); } J.Rodando = false; await Mede("regras paradas"); J.Hud.Visible = false; await Mede("sem painéis"); J.SetProcess(false); await Mede("sem animação"); GetViewport().Disable3D = true; await Mede("CONTROLE sem 3D"); GetViewport().Disable3D = false; J.SetProcess(true);
     }
     void Ok(bool c, string n) { GD.Print((c ? "ok     " : "FALHOU ") + n); if (!c) falhas++; }

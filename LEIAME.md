@@ -67,3 +67,11 @@ Operário e fuzileiro mudam de roupa e arma nas quatro eras; foguete, atirador e
 - Arte: `Art/tropas_era.py`, sobre os mesmos ossos de `pessoas.py`. Arquivos `_e0`, `_e2` e `_e3`; sem sufixo é a Indústria (no comando, o Grafeno).
 - Refazer: `SO="soldado_e0 operario_e3" blender -b -P modelos.py -- <pasta de modelos> <pasta de ícones>`. Os ícones do jogo têm 128 px.
 - Conferir: `PLACA=1 LIM=280 ./foto.sh 1280x720 eras:<pasta>` (fotos `tropa0` a `tropa3`).
+
+## Movimento na base
+
+Fumaça, vapor, solda e peças móveis seguem o que o prédio está fazendo: a termelétrica só solta fumaça com óleo; quartel, robótica e fábrica, só com alguém em produção; radar, bomba de petróleo e anéis da AI Security param sem energia. Na qualidade gráfica mínima não há fumaça.
+
+- Pontos de saída: `Fumo` em `Game/src/Visao.cs`. `Art/predios_hd.py` imprime a posição das chaminés (linhas `CHAMINES`).
+- Efeito: `Sopro` em `Game/src/Efeitos.cs`.
+- Conferir: `PLACA=1 LIM=170 ./foto.sh 1280x720 vida:<pasta>`. Custo com e sem fumaça na mesma partida: `AINW_FUMO=1 PLACA=1 LIM=170 ./foto.sh 1920x1080 fps:9000`.

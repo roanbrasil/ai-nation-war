@@ -75,6 +75,19 @@ public partial class Efeitos : Node3D
         var g = Nuvem(fumoM!, 26, 7, 2.6f * s, 2.2f * s, new(.075f, .07f, .068f, .62f), new(.2f, .18f, .165f), .55f, 3.6f, .4f * s); g.Spread = 12; g.Position = new(0, 1.1f * s, 0); g.Preprocess = 7; r.AddChild(g);
         if (luz) r.AddChild(new OmniLight3D { LightColor = new(1, .48f, .16f), LightEnergy = 3.2f * s, OmniRange = 9 * s, Position = new(0, 1.2f, 0) }); return r;
     }
+    /// Sopro contínuo de um prédio. tipo: 0 fumaça escura, 1 vapor, 2 fogueira, 3 chama de alívio, 4 faíscas de solda.
+    public static CpuParticles3D Sopro(Node pai, Vector3 p, int tipo, float s)
+    {
+        Mats(); var c = tipo switch
+        {
+            0 => Nuvem(fumoM!, 14, 5.5f, 1.5f * s, 1.5f * s, new(.16f, .15f, .15f, .5f), new(.34f, .33f, .32f), .5f, 3.2f, .15f * s),
+            1 => Nuvem(fumoM!, 16, 5, 1.6f * s, 2.0f * s, new(.86f, .9f, .94f, .34f), new(.9f, .93f, .96f), .55f, 3f, .55f * s),
+            2 => Nuvem(fumoM!, 9, 4, .8f * s, .7f * s, new(.42f, .4f, .38f, .34f), new(.5f, .48f, .46f), .4f, 3, .1f),
+            3 => Nuvem(fogoM!, 10, .7f, 1.3f * s, .75f * s, new(2.6f, 1.05f, .28f), new(.8f, .14f, .02f), 2.6f, .4f, .1f),
+            _ => Nuvem(brilhoM!, 18, .55f, 4.5f * s, .42f * s, new(9, 6.5f, 3.2f), new(5, 1.6f, .3f), -8, .25f, .05f)
+        };
+        c.Spread = tipo == 4 ? 65 : 14; if (tipo == 4) c.Explosiveness = .75f; c.Position = p; c.Emitting = false; pai.AddChild(c); return c;
+    }
     /// Lança as peças da unidade destruída; caem, ficam queimadas no chão e afundam.
     public void Destrocos(IEnumerable<MeshInstance3D> pecas, Vector3 centro, float forca, bool queimar)
     {
