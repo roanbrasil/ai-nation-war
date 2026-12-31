@@ -12,16 +12,17 @@ namespace Cinzas.Core
     /// Uma partida é a linha COMECA mais as ordens de cada tick. O mesmo texto serve para a rede, para salvar e para rever.
     public sealed class Partida
     {
-        public readonly World W; public readonly int Me; public readonly int[] Nations; public readonly string Inicio; public readonly List<string> Historia = new List<string>(); readonly Bot?[] bots; readonly uint seed; readonly int level;
-        /// COMECA7|semente|planeta|nível|nações|humanos|eu
+        public readonly World W; public readonly int Me; public readonly int[] Nations; public readonly string Inicio; public readonly List<string> Historia = new List<string>(); readonly IBot?[] bots; readonly uint seed; readonly int level;
+        /// COMECA8|semente|planeta|nível|nações|humanos|modo|eu. O COMECA7 antigo não tem o modo e vale como Conquista, que não mudou.
         public Partida(string linha)
         {
-            var a = linha.Split('|'); Inicio = linha; seed = uint.Parse(a[1]); level = int.Parse(a[3]); Nations = a[4].Split(',').Select(int.Parse).ToArray(); int humans = int.Parse(a[5]); Me = int.Parse(a[6]);
-            W = MapGen.Create(seed, Nations, int.Parse(a[2])); bots = new Bot?[Nations.Length]; for (int i = humans; i < bots.Length; i++) bots[i] = new Bot(i, seed, level);
+            var a = linha.Split('|'); Inicio = linha; seed = uint.Parse(a[1]); level = int.Parse(a[3]); Nations = a[4].Split(',').Select(int.Parse).ToArray(); int humans = int.Parse(a[5]), modo = a.Length > 7 ? int.Parse(a[6]) : 0; Me = int.Parse(a[^1]);
+            W = MapGen.Create(seed, Nations, int.Parse(a[2]), modo, level); bots = new IBot?[Nations.Length]; for (int i = humans; i < bots.Length; i++) bots[i] = Robo(i);
         }
+        IBot Robo(int lado) => W.Modo == World.Colonias ? new BotColono(lado, seed, level) : new Bot(lado, seed, level);
         /// Muda junto com o mapa ou as regras: partidas salvas antes disso não abrem, em vez de abrir erradas.
-        public const string Marca = "COMECA7";
-        public static string Comeco(uint seed, int planet, int level, int[] nations, int humans, int me) => $"{Marca}|{seed}|{planet}|{level}|{string.Join(",", nations)}|{humans}|{me}";
+        public const string Marca = "COMECA8", MarcaAntiga = "COMECA7";
+        public static string Comeco(uint seed, int planet, int level, int[] nations, int humans, int me, int modo = 0) => $"{Marca}|{seed}|{planet}|{level}|{string.Join(",", nations)}|{humans}|{modo}|{me}";
         public static string Texto(IEnumerable<Command> c) => string.Join(";", c.Select(x => $"{x.Side},{(int)x.Type},{x.Unit},{x.A},{x.B},{x.C}"));
         public static List<Command> Ler(string s)
         {
@@ -32,12 +33,12 @@ namespace Cinzas.Core
         public bool Linha(string l)
         {
             var a = l.Split('|'); if (a[0] == "T") { Tick(Ler(a[2])); return true; }
-            if (a[0] == "F" || a[0] == "V") { int s = int.Parse(a[1]); bots[s] = a[0] == "F" ? new Bot(s, seed, level) : null; Historia.Add($"{a[0]}|{s}|{W.Tick}"); } return false;
+            if (a[0] == "F" || a[0] == "V") { int s = int.Parse(a[1]); bots[s] = a[0] == "F" ? Robo(s) : null; Historia.Add($"{a[0]}|{s}|{W.Tick}"); } return false;
         }
         public string Salvar() => Inicio + "\n" + string.Join("\n", Historia) + $"\nFIM|{W.Tick}\n";
         public static Partida Carregar(string texto)
         {
-            var l = texto.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries); if (!l[0].StartsWith(Marca + "|")) throw new InvalidDataException("partida salva em outra versão do mapa"); var p = new Partida(l[0]); int i = 1; int end = int.Parse(l[^1].Split('|')[1]); var none = new List<Command>();
+            var l = texto.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries); if (!l[0].StartsWith(Marca + "|") && !l[0].StartsWith(MarcaAntiga + "|")) throw new InvalidDataException("partida salva em outra versão do mapa"); var p = new Partida(l[0]); int i = 1; int end = int.Parse(l[^1].Split('|')[1]); var none = new List<Command>();
             while (p.W.Tick < end) { while (i < l.Length - 1 && l[i][0] != 'T' && int.Parse(l[i].Split('|')[2]) == p.W.Tick) p.Linha(l[i++]); if (i < l.Length - 1 && l[i][0] == 'T' && int.Parse(l[i].Split('|')[1]) == p.W.Tick) p.Linha(l[i++]); else { none.Clear(); p.Tick(none); } } return p;
         }
     }
@@ -45,9 +46,9 @@ namespace Cinzas.Core
     /// Servidor de uma sala para até 4 pessoas. Só repassa ordens em ordem; as regras rodam igual em cada máquina.
     public sealed class Servidor : IDisposable
     {
-        public const int Porta = 7777, Max = 4; public const string Versao = "7";
+        public const int Porta = 7777, Max = 4; public const string Versao = "8";
         sealed class C { public TcpClient T = null!; public NetworkStream S = null!; public string Nome = "", Chave = ""; public int Nacao, Lado = -1; public bool Pronto, Vivo = true; public readonly ConcurrentQueue<string> Entra = new ConcurrentQueue<string>(); public readonly BlockingCollection<byte[]> Sai = new BlockingCollection<byte[]>(20000); }
-        readonly TcpListener l; readonly List<C> cs = new List<C>(); readonly object trava = new object(); volatile bool fim; readonly Action<string> log; int planeta, bots, nivel = 1; bool jogando; int tick; readonly List<string> hist = new List<string>(); readonly string?[] donos = new string?[Max]; string comeco = ""; readonly Dictionary<int, string> hashes = new Dictionary<int, string>(); int vazio;
+        readonly TcpListener l; readonly List<C> cs = new List<C>(); readonly object trava = new object(); volatile bool fim; readonly Action<string> log; int planeta, bots, nivel = 1, modo; bool jogando; int tick; readonly List<string> hist = new List<string>(); readonly string?[] donos = new string?[Max]; string comeco = ""; readonly Dictionary<int, string> hashes = new Dictionary<int, string>(); int vazio;
         public int PortaReal => ((IPEndPoint)l.LocalEndpoint).Port;
         public int IntervaloMs = 100;
         public Servidor(int porta = Porta, Action<string>? log = null) { this.log = log ?? (_ => { }); l = new TcpListener(IPAddress.Any, porta); l.Start(); new Thread(Aceitar) { IsBackground = true }.Start(); new Thread(Relogio) { IsBackground = true }.Start(); }
@@ -69,7 +70,7 @@ namespace Cinzas.Core
         static void Mandar(C c, string s) { if (c.Vivo && !c.Sai.TryAdd(Encoding.UTF8.GetBytes(s + "\n"))) c.Vivo = false; }
         void Todos(string s) { foreach (var c in cs) if (c.Chave != "") Mandar(c, s); }
         static string Limpo(string s) { var r = new string(s.Where(x => char.IsLetterOrDigit(x) || x == ' ' || x == '-' || x == '_').Take(16).ToArray()).Trim(); return r == "" ? "Jogador" : r; }
-        void Sala() { var g = cs.Where(c => c.Chave != "" && c.Vivo).ToList(); for (int i = 0; i < g.Count; i++) Mandar(g[i], $"SALA|{i}|{planeta}|{Math.Min(bots, Max - g.Count)}|{nivel}|{string.Join(";", g.Select(c => $"{c.Nome}:{c.Nacao}:{(c.Pronto ? 1 : 0)}"))}"); }
+        void Sala() { var g = cs.Where(c => c.Chave != "" && c.Vivo).ToList(); for (int i = 0; i < g.Count; i++) Mandar(g[i], $"SALA|{i}|{planeta}|{Math.Min(bots, Max - g.Count)}|{nivel}|{string.Join(";", g.Select(c => $"{c.Nome}:{c.Nacao}:{(c.Pronto ? 1 : 0)}"))}|{modo}"); }
         static int Num(string s, int max) => int.TryParse(s, out int v) && v >= 0 && v < max ? v : 0;
 
         void Relogio()
@@ -87,7 +88,7 @@ namespace Cinzas.Core
                 while (c.Entra.TryDequeue(out var s)) { var a = s.Split('|'); mudou |= Tratar(c, a, ordens); }
                 if (c.Vivo) continue; cs.Remove(c); c.Sai.CompleteAdding(); c.T.Close(); mudou = true; if (c.Nome != "") log($"{c.Nome} saiu"); if (jogando && c.Lado >= 0) Anotar($"F|{c.Lado}");
             }
-            if (!jogando) { if (mudou) Sala(); var g = cs.Where(c => c.Chave != "").ToList(); if (g.Count > 0 && g.All(c => c.Pronto) && g.Count + bots >= 2) Comecar(g); return; }
+            if (!jogando) { if (mudou) Sala(); var g = cs.Where(c => c.Chave != "").ToList(); if (g.Count > 0 && g.All(c => c.Pronto) && g.Count + bots >= (modo == World.Controle ? 1 : 2)) Comecar(g); return; }
             if (!cs.Exists(c => c.Lado >= 0)) { if (++vazio > 600) { jogando = false; hist.Clear(); hashes.Clear(); tick = 0; bots = 0; log("sala vazia, aberta de novo"); } return; } vazio = 0; // espera um minuto alguém voltar
             Anotar($"T|{tick++}|{Partida.Texto(ordens)}");
         }
@@ -111,7 +112,7 @@ namespace Cinzas.Core
             bool dono = cs.First(x => x.Chave != "") == c; switch (a[0])
             {
                 case "NACAO": { int n = Num(a[1], Defs.Nations.Length - 1); if (!cs.Exists(x => x != c && x.Chave != "" && x.Nacao == n)) c.Nacao = n; return true; }
-                case "PRONTO": c.Pronto = a[1] == "1"; return true; case "PLANETA" when dono: planeta = Num(a[1], Defs.Planets.Length); return true; case "BOTS" when dono: bots = Num(a[1], Max); return true; case "NIVEL" when dono: nivel = Num(a[1], 3); return true;
+                case "PRONTO": c.Pronto = a[1] == "1"; return true; case "PLANETA" when dono: planeta = Num(a[1], Defs.Planets.Length); return true; case "BOTS" when dono: bots = Num(a[1], Max); return true; case "NIVEL" when dono: nivel = Num(a[1], 3); return true; case "MODO" when dono: modo = Num(a[1], World.NomesModo.Length); return true;
                 case "FALA": Todos($"FALA|{c.Nome}|{Frase(a[1])}"); return false;
             }
             return false;
@@ -120,7 +121,7 @@ namespace Cinzas.Core
         void Comecar(List<C> g)
         {
             var na = g.Select(c => c.Nacao).ToList(); int hum = na.Count; var r = new Random(); while (na.Count < Math.Min(Max, hum + bots)) { var livres = Enumerable.Range(0, Defs.Nations.Length - 1).Where(n => !na.Contains(n)).ToList(); na.Add(livres[r.Next(livres.Count)]); }
-            string s = Partida.Comeco((uint)r.Next(1, 100000), planeta, nivel, na.ToArray(), hum, 0); comeco = s.Substring(0, s.LastIndexOf('|') + 1); jogando = true; tick = 0; hist.Clear(); hashes.Clear(); Array.Clear(donos, 0, Max); for (int i = 0; i < g.Count; i++) { g[i].Lado = i; g[i].Pronto = false; donos[i] = g[i].Chave; Mandar(g[i], comeco + i); } log($"partida com {hum} pessoa(s) e {na.Count - hum} do computador");
+            string s = Partida.Comeco((uint)r.Next(1, 100000), planeta, nivel, na.ToArray(), hum, 0, modo); comeco = s.Substring(0, s.LastIndexOf('|') + 1); jogando = true; tick = 0; hist.Clear(); hashes.Clear(); Array.Clear(donos, 0, Max); for (int i = 0; i < g.Count; i++) { g[i].Lado = i; g[i].Pronto = false; donos[i] = g[i].Chave; Mandar(g[i], comeco + i); } log($"partida com {hum} pessoa(s) e {na.Count - hum} do computador");
         }
         public void Dispose() { fim = true; l.Stop(); lock (trava) foreach (var c in cs) c.T.Close(); }
     }

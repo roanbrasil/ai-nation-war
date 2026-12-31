@@ -28,12 +28,12 @@ public partial class Jogo : Node3D
     public void Abrir(Partida p)
     {
         mundo?.QueueFree(); V.Clear(); Sel.Clear(); Fila.Clear(); grupos.Clear(); donos.Clear(); linhas.Clear(); acum = desdeTick = 0; ultAuto = 0; Modo = Modo.Nada; fantasma = null; fantMuro.Clear(); Vitrine = Espectador = Pausado = false; atraso = 0; Velocidade = 1; P = p; Eu = p.Me;
-        mundo = new Node3D(); AddChild(mundo); Ter = new Terreno(); mundo.AddChild(Ter); Fx = Visao.Fx = new Efeitos(); mundo.AddChild(Fx); if (W.Tick == 0) W.Step([]); Ter.Montar(W, int.Parse(p.Inicio.Split('|')[2]), Leve); Cam = new CameraRts { Limite = new(W.Map.W * Terreno.T, W.Map.H * Terreno.T), Borda = Opcoes.Borda && !Toque }; mundo.AddChild(Cam); Cam.MakeCurrent(); Nev = new Nevoa(); mundo.AddChild(Nev); Nev.Montar(W, Eu);
+        mundo = new Node3D(); AddChild(mundo); Ter = new Terreno(); mundo.AddChild(Ter); Fx = Visao.Fx = new Efeitos(); mundo.AddChild(Fx); if (W.Tick == 0) W.Step([]); Ter.Montar(W, int.Parse(p.Inicio.Split('|')[2]), Leve); Cam = new CameraRts { Limite = new(W.Map.W * Terreno.T, W.Map.H * Terreno.T), Borda = Opcoes.Borda && !Toque }; mundo.AddChild(Cam); Cam.MakeCurrent(); if (W.Modo == World.Colonias) { Cam.Longe = 430; Cam.Far = 1500; Cam.Zoom = 110; Ter.Longe(); } Nev = new Nevoa(); mundo.AddChild(Nev); Nev.Montar(W, Eu); if (W.Modo == World.Colonias) Nev.Ligada = false; if (Hud.Cenario() is { } cen) mundo.AddChild(cen);
         Sincronizar(true); if (Base is { } b) Cam.Alvo = V[b.Id].Pos; Cam.Pular(); Hud.NovoMapa();
     }
-    public void Local(int nacao, int planeta, int rivais, int nivel, uint semente = 0)
+    public void Local(int nacao, int planeta, int rivais, int nivel, uint semente = 0, int modo = 0)
     {
-        Rede?.Dispose(); Rede = null; var r = new Random(); var n = new List<int> { nacao }; while (n.Count < rivais + 1) { int k = r.Next(Defs.Nations.Length - 1); if (!n.Contains(k)) n.Add(k); } Abrir(new Partida(Partida.Comeco(semente != 0 ? semente : (uint)r.Next(1, 100000), planeta, nivel, n.ToArray(), 1, 0))); Rodando = true; Hud.EmJogo();
+        Rede?.Dispose(); Rede = null; var r = new Random(); var n = new List<int> { nacao }; while (n.Count < rivais + 1) { int k = r.Next(Defs.Nations.Length - 1); if (!n.Contains(k)) n.Add(k); } Abrir(new Partida(Partida.Comeco(semente != 0 ? semente : (uint)r.Next(1, 100000), planeta, nivel, n.ToArray(), 1, 0, modo))); Rodando = true; Hud.EmJogo();
     }
     /// Testes e filme: anda sem desenhar.
     public void Adiantar(int ate) { while (W.Tick < ate && !W.Over) P.Tick([]); Sincronizar(true); foreach (var v in V.Values) { v.De = v.Para = v.Pos = new(v.E.X * Visao.M, v.E.Y * Visao.M); v.Desvio = default; } for (int i = 0; i < 60; i++) Afastar(.05f); foreach (var v in V.Values) v.Atualizar(0, 1, null); Nev.Avancar(9); }
@@ -52,10 +52,10 @@ public partial class Jogo : Node3D
     void Sincronizar(bool mudo)
     {
         foreach (var l in new[] { W.Units, W.Builds }) foreach (var e in l) Um(e, mudo); foreach (var e in W.Nodes) if (e.T is K.City or K.OilSpring or K.Carcass) Um(e, mudo);
-        foreach (int id in V.Keys.Where(k => W.Get(k) == null).ToList()) { var v = V[id]; V.Remove(id); Sel.Remove(id); donos.Remove(id); if (v.E.T is K.Wall or K.Gate) MudouMuro(v.E); if (mudo || !v.Visible || v.E.Inside != 0) v.QueueFree(); else { if (v.Restava > 0 && !v.E.D.IsNode && !v.E.D.IsWorker) Hud.Dano(v, -v.Restava); if (v.Predio && v.E.D.Size > 1) Cam.Tremer(v.Position, .8f); v.Morrer(Fx); } }
+        foreach (int id in V.Keys.Where(k => W.Get(k) == null).ToList()) { var v = V[id]; V.Remove(id); Sel.Remove(id); donos.Remove(id); if (v.E.T is K.Wall or K.Gate) MudouMuro(v.E); if (mudo || !v.Visible || v.E.Inside != 0) v.QueueFree(); else { if (v.Restava > 0 && !v.E.D.IsNode && !v.E.D.IsWorker) Hud.Dano(v, -v.Restava); if (v.E.T == K.Colony && W.Builds.Find(b => b.T == K.Metropolis && b.X == v.E.X && b.Y == v.E.Y) is { } nova) { v.QueueFree(); Fx.Evoluir(v.Position, Visao.Cor(W, nova.Owner), 6, true); if (v.Selecionada) Sel.Add(nova.Id); continue; } if (v.Predio && v.E.D.Size > 1) Cam.Tremer(v.Position, .8f); v.Morrer(Fx); } }
         foreach (var (x, y, _) in W.Blasts) if (!mudo) { var p = Terreno.Chao(x * Visao.M, y * Visao.M); Fx.Atomica(p); Cam.Tremer(p, 2.5f); }
-        Virada(mudo); if (mudo) return; foreach (var s in W.Log) { int i = s.IndexOf(':'); if (int.Parse(s[..i]) != Eu || Vitrine) continue; string t = s[(i + 1)..]; bool ruim = t.Contains("inimigo") || t.Contains("foi invadida") || t.Contains("bloqueada") || t == "caiu"; Hud.Mensagem(t == "caiu" ? "Sua nação caiu" : t, ruim); if (t.EndsWith("pronto")) Hud.Tocar("pronto"); }
-        if (!Vitrine && !Espectador && Rodando && (W.Over || !Meu.Alive)) { Rodando = W.Over ? false : Rede != null; Hud.Fim(W.Over && W.Winner == Eu); }
+        Virada(mudo); if (mudo) return; foreach (var s in W.Log) { int i = s.IndexOf(':'); if (int.Parse(s[..i]) != Eu || Vitrine) continue; string t = s[(i + 1)..]; bool ruim = t.Contains("inimigo") || t.Contains("foi invadida") || t.Contains("bloqueada") || t == "caiu" || Hud.Alarme(t); Hud.Mensagem(t == "caiu" ? "Sua nação caiu" : t, ruim); if (t.EndsWith("pronto")) Hud.Tocar("pronto"); }
+        if (!Vitrine && Rodando && (W.Over || !Espectador && !Meu.Alive)) { Rodando = !W.Over && (Rede != null || W.Modo == World.Controle && W.P.Any(p => p.Index != W.Rebel && p.Alive)); Hud.Fim(W.Venceu(Eu)); }
     }
     bool EhMuro(int x, int y) => W.Builds.Exists(b => b.T is K.Wall or K.Gate && b.Cx == x && b.Cy == y);
     void MudouMuro(Entity e) { foreach (var v in V.Values) if (v.E.T is K.Wall or K.Gate && Math.Abs(v.E.Cx - e.Cx) + Math.Abs(v.E.Cy - e.Cy) <= 1) v.Vizinhos(EhMuro); }
@@ -129,7 +129,7 @@ public partial class Jogo : Node3D
         var g = NoChao(tela); Visao? b = null; foreach (var v in V.Values) if (v.Predio && v.Visible) { float h = v.E.D.Size * Terreno.T / 2; if (Mathf.Abs(g.X - v.Pos.X) < h && Mathf.Abs(g.Y - v.Pos.Y) < h) return v.E; if (v.E.D.Size < 2 || Cam.IsPositionBehind(v.Position)) continue; var topo = Cam.UnprojectPosition(v.Position + Vector3.Up * v.AlturaTotal * .6f); var pe = Cam.UnprojectPosition(v.Position); float larg = Cam.UnprojectPosition(v.Position + Cam.Basis.X * v.Raio).DistanceTo(pe); if (Geometry2D.GetClosestPointToSegment(tela, pe, topo).DistanceTo(tela) < larg * .5f) b = v; }
         for (float h = 0; h < 2.5f; h += .8f) { var o = Cam.ProjectRayOrigin(tela); var d = Cam.ProjectRayNormal(tela); float t = (h - o.Y) / Mathf.Min(d.Y, -.01f); var p = o + d * t; var n = Ter.NoQuadro(new(p.X, p.Z)); if (n != null && (W.See(Eu, n.Cx, n.Cy) > 0 || Vitrine)) return n; } return b?.E;
     }
-    public IEnumerable<Entity> Selecao => Sel.Select(i => W.Get(i)).Where(e => e != null)!; public IEnumerable<Entity> Minhas => Selecao.Where(e => e.Owner == Eu); public Entity? Base => W.Builds.Find(e => e.T == K.Hq && e.Owner == Eu);
+    public IEnumerable<Entity> Selecao => Sel.Select(i => W.Get(i)).Where(e => e != null)!; public IEnumerable<Entity> Minhas => Selecao.Where(e => e.Owner == Eu); public Entity? Base => W.Builds.Find(e => e.T == K.Hq && e.Owner == Eu) ?? (W.Modo == World.Colonias ? W.Builds.Find(e => e.Owner == Eu && e.T is K.Colony or K.Metropolis) : null);
     public void Escolher(IEnumerable<int> ids, bool soma) { if (!soma) Sel.Clear(); foreach (int i in ids) if (!Sel.Contains(i)) Sel.Add(i); if (Sel.Count > 0) Hud.Tocar("clique"); Hud.Pagina = 0; if (Modo != Modo.Nada) Cancelar(); }
     public void Ir(Entity e) { Cam.Alvo = new(e.X * Visao.M, e.Y * Visao.M); }
 
@@ -140,7 +140,7 @@ public partial class Jogo : Node3D
         if (ev is InputEventMouseMotion mm) { if (mm.ButtonMask.HasFlag(MouseButtonMask.Middle)) Cam.Arrastar(mm.Relative); if (apertado) { arrastando |= mm.Position.DistanceTo(Pressao) > 7; if (arrastando && Modo == Modo.Nada) Caixa = mm.Position; } }
         if (ev is InputEventMouseButton b)
         {
-            if (b.ButtonIndex == MouseButton.WheelUp && b.Pressed) Cam.Zoom = Mathf.Max(14, Cam.Zoom * .9f); if (b.ButtonIndex == MouseButton.WheelDown && b.Pressed) Cam.Zoom = Mathf.Min(80, Cam.Zoom * 1.11f); if (Espectador) return;
+            if (b.ButtonIndex == MouseButton.WheelUp && b.Pressed) Cam.Zoom = Mathf.Max(14, Cam.Zoom * .9f); if (b.ButtonIndex == MouseButton.WheelDown && b.Pressed) Cam.Zoom = Mathf.Min(Cam.Longe, Cam.Zoom * 1.11f); if (Espectador) return;
             if (b.ButtonIndex == MouseButton.Left && b.Pressed) { if (Modo == Modo.Construir) { muroDe = Quadro(b.Position, 1); if (Construcao != K.Wall) { muroDe = null; Colocar(b.Position, b.ShiftPressed); } return; } if (Modo != Modo.Nada) { Mirar(b.Position); return; } apertado = true; arrastando = false; Pressao = b.Position; }
             if (b.ButtonIndex == MouseButton.Left && !b.Pressed) { if (Modo == Modo.Construir && muroDe != null) { ColocarMuro(b.ShiftPressed); return; } if (apertado) { apertado = false; Caixa = null; Soltar(b.Position, b.ShiftPressed, arrastando); } }
             if (b.ButtonIndex == MouseButton.Right && b.Pressed) { if (Modo != Modo.Nada) { Cancelar(); return; } double a = Agora; Ordenar(NoChao(b.Position), SobMouse(b.Position), a - ultDir < .32); ultDir = a; }
@@ -148,7 +148,7 @@ public partial class Jogo : Node3D
         if (ev is InputEventKey { Pressed: true, Echo: false } k)
         {
             int n = (int)(k.PhysicalKeycode - Key.Key0); if (n is >= 1 and <= 9) { if (k.CtrlPressed) { grupos[n] = Sel.ToList(); Hud.Aviso($"Grupo {n} salvo"); } else if (grupos.TryGetValue(n, out var gr)) { bool de_novo = Sel.Count > 0 && Sel.All(gr.Contains); Escolher(gr.Where(i => W.Get(i) is { } e && e.Owner == Eu), false); if (de_novo && Selecao.FirstOrDefault() is { } e0) Ir(e0); } return; }
-            switch (k.PhysicalKeycode) { case Key.H: if (Base is { } hq) { Ir(hq); Escolher([hq.Id], false); } break; case Key.Space: if (Rede == null) Pausado = !Pausado; break; case Key.Period: Ocioso(); break; case Key.P: Tropa(); break; case Key.F5: Hud.Aviso(Salvar("rapido") ? "Partida salva" : "Não dá para salvar partidas online", Rede != null); break; case Key.F11: Hud.TelaCheia(); break; case Key.Escape: Escapar(); break; case Key.Delete: foreach (var e in Minhas.Where(e => e.D.IsBuilding && e.T != K.Hq)) Fila.Add(new(Eu, Cmd.Demolish, e.Id)); break; default: Hud.Tecla(k.PhysicalKeycode); break; }
+            switch (k.PhysicalKeycode) { case Key.H: if (Base is { } hq) { Ir(hq); Escolher([hq.Id], false); } break; case Key.Space: if (Rede == null) Pausado = !Pausado; break; case Key.Period: Ocioso(); break; case Key.P: Tropa(); break; case Key.F5: Hud.Aviso(Salvar("rapido") ? "Partida salva" : "Não dá para salvar partidas online", Rede != null); break; case Key.F11: Hud.TelaCheia(); break; case Key.Escape: Escapar(); break; case Key.Delete: foreach (var e in Minhas.Where(e => e.D.IsBuilding && e.T != K.Hq && W.Modo != World.Colonias)) Fila.Add(new(Eu, Cmd.Demolish, e.Id)); break; default: Hud.Tecla(k.PhysicalKeycode); break; }
         }
     }
     void Escapar() { if (Vitrine) return; if (Modo != Modo.Nada) Cancelar(); else if (Hud.Pagina != 0) Hud.Pagina = 0; else if (Sel.Count > 0) Sel.Clear(); else Hud.Pausa(); }
@@ -162,7 +162,7 @@ public partial class Jogo : Node3D
     }
     void Arrasto(InputEventScreenDrag d)
     {
-        if (!dedos.ContainsKey(d.Index)) return; var ant = new Dictionary<int, Vector2>(dedos); dedos[d.Index] = d.Position; if (dedos.Count >= 2) { var i = dedos.Keys.Take(2).ToArray(); float x = ant[i[0]].DistanceTo(ant[i[1]]), y = dedos[i[0]].DistanceTo(dedos[i[1]]); if (y > 5) Cam.Zoom = Mathf.Clamp(Cam.Zoom * x / y, 14, 80); Cam.Arrastar(d.Relative * .5f); return; }
+        if (!dedos.ContainsKey(d.Index)) return; var ant = new Dictionary<int, Vector2>(dedos); dedos[d.Index] = d.Position; if (dedos.Count >= 2) { var i = dedos.Keys.Take(2).ToArray(); float x = ant[i[0]].DistanceTo(ant[i[1]]), y = dedos[i[0]].DistanceTo(dedos[i[1]]); if (y > 5) Cam.Zoom = Mathf.Clamp(Cam.Zoom * x / y, 14, Cam.Longe); Cam.Arrastar(d.Relative * .5f); return; }
         if (d.Position.DistanceTo(Pressao) > 14) arrastando = true; if (muroDe != null) return; if (ToqueCaixa) Caixa = d.Position; else if (arrastando) Cam.Arrastar(d.Relative);
     }
     void Soltar(Vector2 p, bool soma, bool caixa)
@@ -174,7 +174,7 @@ public partial class Jogo : Node3D
     // ---------- ordens ----------
     public void Ordenar(Vector2 g, Entity? t, bool correr)
     {
-        if (Espectador) return; var u = Minhas.Where(e => e.D.IsUnit).ToList(); if (u.Count == 0) { foreach (var b in Minhas.Where(e => e.D.IsBuilding && Defs.TrainedAt(e.T).Any())) { Fila.Add(new(Eu, Cmd.Rally, b.Id, (int)(g.X / Terreno.T), (int)(g.Y / Terreno.T), t?.Id ?? 0)); Hud.Marca(g, new(1, .9f, .3f), false); Hud.Tocar("ordem"); } return; }
+        if (Espectador) return; var u = Minhas.Where(e => e.D.IsUnit).ToList(); if (u.Count == 0) { foreach (var b in Minhas.Where(e => e.D.IsBuilding && (Defs.TrainedAt(e.T).Any() || e.T is K.Colony or K.Metropolis))) { Fila.Add(new(Eu, Cmd.Rally, b.Id, (int)(g.X / Terreno.T), (int)(g.Y / Terreno.T), t?.Id ?? 0)); Hud.Marca(g, new(1, .9f, .3f), false); Hud.Tocar("ordem"); } return; }
         Hud.Tocar("ordem"); var cor = Visao.Cor(W, Eu).Lerp(Colors.White, .3f); var ponto = t != null ? new Vector2(t.X * Visao.M, t.Y * Visao.M) : g; var resto = new List<Entity>(); if (t?.T == K.OilSpring && u.Any(e => e.D.IsWorker)) Hud.Aviso("Construa um poço de petróleo aqui (menu Economia)");
         foreach (var e in u)
         {
@@ -182,9 +182,9 @@ public partial class Jogo : Node3D
             {
                 if (World.Mends(e, t) && W.Hurt(t)) { c = Cmd.Work; cor = new(.35f, 1, .5f); } // vem antes de embarcar: transporte danificado é consertado
                 else if (t.Owner == Eu && W.Fits(e, t)) { c = Cmd.Board; cor = new(.5f, .8f, 1); }
-                else if (e.D.IsWorker && (t.D.IsNode && t.T != K.OilSpring || t.T == K.Farm && t.Owner == Eu || t.D.IsAnimal && e.D.Dmg > 0)) { c = Cmd.Gather; cor = new(1, .8f, .35f); }
+                else if (W.Modo != World.Colonias && e.D.IsWorker && (t.D.IsNode && t.T != K.OilSpring && t.T != K.City || t.T == K.Farm && t.Owner == Eu || t.D.IsAnimal && e.D.Dmg > 0)) { c = Cmd.Gather; cor = new(1, .8f, .35f); }
                 else if (t.T == K.City && t.Amount > 0 && e.D.Layer == Layer.Ground) { c = Cmd.Rescue; cor = new(.3f, 1, .5f); }
-                else if ((t.D.IsAnimal || t.Owner >= 0 && t.Owner != Eu) && W.CanHit(e, t)) { c = Cmd.Attack; cor = new(1, .25f, .15f); }
+                else if ((t.D.IsAnimal && W.Modo != World.Colonias || W.Hostile(Eu, t.Owner)) && W.CanHit(e, t)) { c = Cmd.Attack; cor = new(1, .25f, .15f); }
             }
             if (c is { } q) Fila.Add(new(Eu, q, e.Id, t!.Id)); else resto.Add(e);
         }
@@ -205,7 +205,7 @@ public partial class Jogo : Node3D
     public void Parar() { foreach (var e in Minhas.Where(e => e.D.IsUnit)) Fila.Add(new(Eu, Cmd.Stop, e.Id)); }
     void Mirar(Vector2 tela)
     {
-        var g = NoChao(tela); var t = SobMouse(tela); if (Modo == Modo.Invadir) { if (t == null || t.Owner < 0 || t.Owner == Eu) { Hud.Aviso("Escolha uma máquina ou base inimiga", true); return; } if (!W.Hackable(Eu, t)) { Hud.Aviso(t.D.Class == Kls.Infantry ? "Humanos não podem ser invadidos" : t.T == K.Hq ? "O centro de comando não pode ser invadido" : W.P[Eu].Hacked[t.Owner] + World.HackPoints(t) > World.HackLimit ? "Limite atingido: 10 máquinas ou 2 bases por inimigo" : "Este alvo não pode ser invadido", true); return; } Fila.Add(new(Eu, Cmd.Hack, 0, t.Id)); Cancelar(); return; }
+        var g = NoChao(tela); var t = SobMouse(tela); if (Modo == Modo.Invadir) { if (t == null || !W.Hostile(Eu, t.Owner)) { Hud.Aviso("Escolha uma máquina ou base inimiga", true); return; } if (!W.Hackable(Eu, t)) { Hud.Aviso(t.D.Class == Kls.Infantry ? "Humanos não podem ser invadidos" : t.T == K.Hq ? "O centro de comando não pode ser invadido" : W.P[Eu].Hacked[t.Owner] + World.HackPoints(t) > World.HackLimit ? "Limite atingido: 10 máquinas ou 2 bases por inimigo" : "Este alvo não pode ser invadido", true); return; } Fila.Add(new(Eu, Cmd.Hack, 0, t.Id)); Cancelar(); return; }
         if (Modo == Modo.Reparar)
         {
             var l = t == null ? [] : Minhas.Where(e => World.Mends(e, t)).ToList(); if (l.Count == 0) { Hud.Aviso(Minhas.Any(e => e.D.IsWorker) ? "Escolha um prédio, veículo, robô, aeronave ou navio seu" : "Escolha um soldado ou operário seu", true); return; }
@@ -219,14 +219,14 @@ public partial class Jogo : Node3D
     // ---------- construir ----------
     static StandardMaterial3D? fOk, fNao;
     public void Preparar(K k) { if (Hud.Falta(k) is { } f) { Hud.Aviso(f, true); return; } Cancelar(); Modo = Modo.Construir; Construcao = k; fantasma = Molde(k); }
-    Node3D Molde(K k) { fOk ??= new() { AlbedoColor = new(.25f, 1, .5f, .42f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel, EmissionEnabled = true, Emission = new(.05f, .3f, .12f) }; fNao ??= new() { AlbedoColor = new(1, .2f, .12f, .42f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, EmissionEnabled = true, Emission = new(.35f, .04f, .02f) }; var n = new Node3D(); mundo.AddChild(n); foreach (var (p, m) in Kit.Model(Visao.Icone(W, k, Eu))) if (p == "base") n.AddChild(new MeshInstance3D { Mesh = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }); return n; }
+    Node3D Molde(K k) { fOk ??= new() { AlbedoColor = new(.25f, 1, .5f, .42f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel, EmissionEnabled = true, Emission = new(.05f, .3f, .12f) }; fNao ??= new() { AlbedoColor = new(1, .2f, .12f, .42f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, EmissionEnabled = true, Emission = new(.35f, .04f, .02f) }; var n = new Node3D(); mundo.AddChild(n); if (k == K.Road) { n.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new(3, .5f, 30) } }); return n; } foreach (var (p, m) in Kit.Model(Visao.Icone(W, k, Eu))) if (p == "base") n.AddChild(new MeshInstance3D { Mesh = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }); return n; }
     static void Tingir(Node3D n, bool ok) { foreach (var c in n.GetChildren()) ((MeshInstance3D)c).MaterialOverride = ok ? fOk : fNao; }
-    public Vector2I Quadro(Vector2 tela, int s) { var g = NoChao(tela) / Terreno.T - Vector2.One * (s - 1) / 2f; var q = new Vector2I(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Y)); if (Construcao == K.OilRig && Modo == Modo.Construir) foreach (var n in W.Nodes) if (n.T == K.OilSpring && Math.Abs(n.Ox - q.X) <= 2 && Math.Abs(n.Oy - q.Y) <= 2) return new(n.Ox, n.Oy); return q; }
+    public Vector2I Quadro(Vector2 tela, int s) { if (Modo == Modo.Construir && Hud.Encaixe(Construcao, NoChao(tela)) is { } enc) return enc; var g = NoChao(tela) / Terreno.T - Vector2.One * (s - 1) / 2f; var q = new Vector2I(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Y)); if (Construcao == K.OilRig && Modo == Modo.Construir) foreach (var n in W.Nodes) if (n.T == K.OilSpring && Math.Abs(n.Ox - q.X) <= 2 && Math.Abs(n.Oy - q.Y) <= 2) return new(n.Ox, n.Oy); return q; }
     Vector2 Dedo0 => Toque && dedos.Count > 0 ? dedos.Values.First() : Toque ? Pressao : GetViewport().GetMousePosition();
     void Fantasma()
     {
         if (Modo != Modo.Construir || fantasma == null) return; int s = Defs.Of(Construcao).Size; var q = Quadro(Dedo0, s); if (muroDe is { } a) { TracarMuro(a, q); fantasma.Visible = false; return; }
-        fantasma.Visible = true; fantasma.Position = new((q.X + s / 2f) * Terreno.T, .1f, (q.Y + s / 2f) * Terreno.T); fantasmaOk = W.CanPlace(Eu, Construcao, q.X, q.Y); Tingir(fantasma, fantasmaOk);
+        fantasma.Visible = true; fantasma.Position = new((q.X + s / 2f) * Terreno.T, .1f, (q.Y + s / 2f) * Terreno.T); fantasmaOk = W.CanPlace(Eu, Construcao, q.X, q.Y); if (Construcao == K.Road) for (int i = 0; i < W.Lados.Count; i++) if (W.MeioDe(i) == (q.X, q.Y)) { var d = Tabuleiro3D.No(W.Cantos[W.Lados[i].B]) - Tabuleiro3D.No(W.Cantos[W.Lados[i].A]); fantasma.Rotation = new(0, Mathf.Atan2(d.X, d.Y), 0); break; } Tingir(fantasma, fantasmaOk);
     }
     void TracarMuro(Vector2I a, Vector2I b)
     {
@@ -236,7 +236,7 @@ public partial class Jogo : Node3D
     void ColocarMuro(bool mais) { if (muroDe is { } a) TracarMuro(a, Quadro(Dedo0, 1)); var o = Minhas.Where(e => e.D.IsWorker).ToList(); int i = 0; foreach (var (x, y) in muro.ToList()) if (W.CanPlace(Eu, K.Wall, x, y)) Fila.Add(new(Eu, Cmd.Place, o.Count > 0 ? o[i++ % o.Count].Id : 0, x, y, (int)K.Wall)); Hud.Tocar("ordem"); Hud.Dica2 = ""; muroDe = null; if (!mais) Cancelar(); else { foreach (var f in fantMuro) f.Visible = false; } }
     void Colocar(Vector2 tela, bool mais)
     {
-        var d = Defs.Of(Construcao); var q = Quadro(tela, d.Size); if (!W.CanPlace(Eu, Construcao, q.X, q.Y)) { Hud.Aviso(Construcao == K.OilRig ? "O poço precisa ficar sobre uma nascente de petróleo" : Construcao == K.Port ? "O porto precisa ficar na margem, metade na água" : "Não dá para construir aqui", true); return; } if (Hud.Falta(Construcao) is { } f) { Hud.Aviso(f, true); Cancelar(); return; }
+        var d = Defs.Of(Construcao); var q = Quadro(tela, d.Size); if (!W.CanPlace(Eu, Construcao, q.X, q.Y)) { Hud.Aviso(Construcao == K.OilRig ? "O poço precisa ficar sobre uma nascente de petróleo" : Construcao == K.Colony ? "A colônia precisa de um canto livre ligado à sua estrada" : Construcao == K.Road ? "A estrada precisa continuar a sua rede" : Construcao == K.Port ? "O porto precisa ficar na margem, metade na água" : "Não dá para construir aqui", true); return; } if (Hud.Falta(Construcao) is { } f) { Hud.Aviso(f, true); Cancelar(); return; }
         var o = Minhas.Where(e => e.D.IsWorker).ToList(); foreach (var e in o.Skip(1)) Fila.Add(new(Eu, Cmd.Stop, e.Id)); Fila.Add(new(Eu, Cmd.Place, o.FirstOrDefault()?.Id ?? 0, q.X, q.Y, (int)Construcao)); foreach (var e in o.Skip(1)) ajuda.Add(e.Id); pedido = (Construcao, q, W.Tick); Hud.Tocar("ordem"); if (!mais) Cancelar();
     }
     readonly List<int> ajuda = new(); (K T, Vector2I Q, int Tick)? pedido;

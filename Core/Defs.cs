@@ -9,17 +9,18 @@ namespace Cinzas.Core
         Worker, Scout, Rifle, Rocket, Sniper, Medic, Commando, Tank, Artillery, Apc, Collector, Dog, Humanoid, HeavyBot, Spider, Siege, Gunship, Fighter, Drone, AirLift, Patrol, Destroyer, SeaLift,
         Hq, House, Depot, Farm, Barracks, Robotics, Factory, Airfield, Port, Lab, Refinery, ChipFab, OilRig, Wind, Solar, Thermal, Nuclear, Wall, Gate, Turret, AntiAir, Laser, Radar, Firewall, Cyber,
         Tree, StoneMine, IronMine, GoldMine, SiliconMine, GraphiteMine, UraniumMine, OilSpring, Carcass, Deer, Boar, Wolf, City,
-        Truck, Ferry, Airliner, Shuttle, Interceptor, HoverBus, HoverTank, Aurora, VectorBot, Atlas
+        Truck, Ferry, Airliner, Shuttle, Interceptor, HoverBus, HoverTank, Aurora, VectorBot, Atlas,
+        Colony, Metropolis, Road
     }
     /// Pesquisas entram na mesma fila das unidades, com código a partir de 100.
-    public static class Tech { public const int Era = 100, Weapon = 101, Armor = 102, Gather = 103, Key = 104; public static readonly string[] Names = { "Avançar de era", "Armas melhores", "Blindagem melhor", "Coleta mais rápida", "Chave de invasão" }; }
+    public static class Tech { public const int Era = 100, Weapon = 101, Armor = 102, Gather = 103, Key = 104, Cura = 110, Metropole = 120, Invencao = 121; public static readonly string[] Names = { "Avançar de era", "Armas melhores", "Blindagem melhor", "Coleta mais rápida", "Chave de invasão" }; }
 
     public sealed class Def
     {
         public K Id; public Kls Class; public Layer Layer; public string Name = "", Info = "", Weapon = "";
         public int Hp, Speed, Dmg, Range, Cool = 10, Sight = 7, Size = 1, Time, Era, Pop, Energy, Capacity, Splash, MinRange, Store, Max; public K At; public int[] Cost = new int[11];
         public int VsInf = 100, VsVeh = 100, VsAir, VsBld = 60; // porcentagem do dano por tipo de alvo; VsAir 0 = não alcança aeronaves
-        public bool IsUnit => Id <= K.SeaLift || Id >= K.Truck; public bool IsBuilding => Id >= K.Hq && Id <= K.Cyber; public bool IsNode => Id >= K.Tree && Id <= K.Carcass; public bool IsAnimal => Id >= K.Deer && Id <= K.Wolf; public bool IsWorker => Id == K.Worker || Id == K.Collector;
+        public bool IsUnit => Id <= K.SeaLift || Id >= K.Truck && Id <= K.Atlas; public bool IsBuilding => Id >= K.Hq && Id <= K.Cyber || Id >= K.Colony; public bool IsNode => Id >= K.Tree && Id <= K.Carcass; public bool IsAnimal => Id >= K.Deer && Id <= K.Wolf; public bool IsWorker => Id == K.Worker || Id == K.Collector;
         public int Vs(Kls k) => k == Kls.Air ? VsAir : k == Kls.Building ? VsBld : k == Kls.Infantry || k == Kls.Animal ? VsInf : VsVeh;
     }
 
@@ -31,7 +32,7 @@ namespace Cinzas.Core
     /// Tabela única de unidades e construções. Mudar o equilíbrio do jogo é mudar números aqui.
     public static class Defs
     {
-        static readonly Def[] t = new Def[(int)K.Atlas + 1];
+        static readonly Def[] t = new Def[(int)K.Road + 1];
         public static Def Of(K k) => t[(int)k];
         public static readonly string[] ResNames = { "Comida", "Madeira", "Pedra", "Ferro", "Ouro", "Silício", "Grafite", "Grafeno", "Petróleo", "Urânio", "Chips" };
         public static readonly string[] EraNames = { "Era da Sobrevivência", "Era da Indústria", "Era do Grafeno", "Era Nuclear" };
@@ -62,6 +63,9 @@ namespace Cinzas.Core
         public static readonly int[] EraTime = { 350, 500, 650 };
         /// Por era do dono: quanto a construção resiste a mais e quanto a tropa bate mais forte em construções, em %.
         public static readonly int[] EraWall = { 0, 15, 30, 45 }, EraSiege = { 0, 15, 30, 45 };
+        /// Antivírus, metrópole e invenção: pesquisas que só existem nos outros modos de jogo.
+        public static int[] ModoCost(int q) => q == Tech.Metropole ? C(food: 40, iron: 60) : q == Tech.Invencao ? C(food: 40, iron: 40, gold: 40) : C(food: 200, iron: 120, gold: 100);
+        public static int TechTime(int q) => q == Tech.Metropole ? 200 : q == Tech.Invencao ? 250 : q >= Tech.Cura ? 600 : 400;
         public static int[] TechCost(int tech, int level) => tech == Tech.Key ? C(gold: 150, graphene: 40, uranium: 15, chips: 40) : tech == Tech.Gather ? C(wood: 120 * (level + 1), gold: 90 * (level + 1)) : C(iron: 150 * (level + 1), gold: 110 * (level + 1), silicon: 70 * (level + 1));
         public static int[] C(int food = 0, int wood = 0, int stone = 0, int iron = 0, int gold = 0, int silicon = 0, int graphite = 0, int graphene = 0, int oil = 0, int uranium = 0, int chips = 0) => new[] { food, wood, stone, iron, gold, silicon, graphite, graphene, oil, uranium, chips };
 
@@ -129,6 +133,10 @@ namespace Cinzas.Core
             Build(K.Radar, "Radar", 1, 2, 500, 220, C(iron: 80, silicon: 40), -6, "Enxerga muito longe.", sight: 24);
             Build(K.Firewall, "Firewall", 1, 2, 600, 220, C(iron: 70, gold: 40, silicon: 60), -8, "Protege contra invasão tudo a até 10 quadros. Só funciona com energia.");
             Build(K.Cyber, "Centro de AI Security", 2, 3, 1100, 450, C(stone: 80, iron: 150, gold: 120, chips: 60), -18, "Dificulta invasões no exército inteiro e fabrica a rara chave de invasão, que toma máquinas inimigas.");
+            // só no modo Colônias
+            Build(K.Colony, "Colônia", 0, 2, 900, 160, C(food: 20, wood: 20, stone: 20, gold: 20), 0, "Vale 1 ponto. Recebe dos três setores vizinhos.", 5, sight: 8, store: 160);
+            Build(K.Metropolis, "Metrópole", 0, 4, 1800, 300, C(food: 40, iron: 60), 0, "Vale 2 pontos e recebe em dobro dos setores vizinhos.", 9, sight: 9, store: 260);
+            Build(K.Road, "Estrada", 0, 1, 400, 80, C(wood: 20, stone: 20), 0, "Leva a sua rede até o próximo canto do tabuleiro.", sight: 3);
             Of(K.Cyber).Max = 1; Of(K.Commando).Max = 3; Of(K.ChipFab).Max = 1;
             const Kls N = Kls.Node, Z = Kls.Animal;
             Nature(K.Tree, "Árvore", N, 1, "Dá madeira."); Nature(K.StoneMine, "Pedreira", N, 1, "Dá pedra, para muros e torres."); Nature(K.IronMine, "Mina de ferro", N, 1, "Dá ferro."); Nature(K.GoldMine, "Mina de ouro", N, 1, "Dá ouro."); Nature(K.SiliconMine, "Jazida de silício", N, 1, "Dá silício, a matéria dos chips."); Nature(K.GraphiteMine, "Mina de grafite", N, 1, "Dá grafite, que a refinaria transforma em grafeno."); Nature(K.UraniumMine, "Mina de urânio", N, 1, "Dá urânio, para a usina nuclear.");

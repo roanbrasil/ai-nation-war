@@ -4,7 +4,8 @@ using System.Linq;
 namespace Cinzas.Core
 {
     /// Adversário: segue uma lista de metas, distribui operários pelo que falta e ataca em ondas. Usa as mesmas regras do jogador.
-    public sealed class Bot
+    public interface IBot { IReadOnlyList<Command> Think(World w); }
+    public sealed class Bot : IBot
     {
         readonly int me, peace, level; readonly Rng rng; int wave = 8; int target = -1; readonly List<Command> o = new List<Command>();
         /// level 0 fácil, 1 normal, 2 difícil
@@ -17,7 +18,7 @@ namespace Cinzas.Core
             w = world; p = w.P[me]; o.Clear(); if (!p.Alive || (w.Tick + me * 3) % (level == 0 ? 20 : 10) != 0) return o; hq = w.Builds.Find(b => b.Owner == me && b.T == K.Hq)!; if (hq == null) return o; Array.Clear(saved, 0, saved.Length);
             var workers = new List<Entity>(); var army = new List<Entity>(); Entity? scout = null; foreach (var u in w.Units) if (u.Owner == me && u.Inside == 0) { if (u.D.IsWorker) workers.Add(u); else if (u.T == K.Scout) scout = u; else if ((u.D.Dmg > 0 || u.T == K.Medic) && u.D.Layer != Layer.Water) army.Add(u); }
             foreach (var u in workers) if (u.Order == Order.Move && u.Hp < u.D.Hp * 6 / 10) bad[u.Cy / 8 * 32 + u.Cx / 8] = w.Tick + 1500;
-            foreach (var u in w.Units) if ((u.T == K.Wolf || u.Owner >= 0 && u.Owner != me && u.D.Dmg > 0) && w.Sees(me, u)) bad[u.Cy / 8 * 32 + u.Cx / 8] = w.Tick + 600;
+            foreach (var u in w.Units) if ((u.T == K.Wolf || w.Hostile(me, u.Owner) && u.D.Dmg > 0) && w.Sees(me, u)) bad[u.Cy / 8 * 32 + u.Cx / 8] = w.Tick + 600;
             if (scout != null && scout.Order == Order.Idle) Explore(scout); army0 = army.Count; Plan(workers, army); Cyber(); if (army0 < 5 + p.Era * 7) Array.Clear(saved, 0, 11); Military(); Work(workers); Fight(army); return o;
         }
         bool Afford(int[] c) { for (int i = 0; i < c.Length; i++) if (c[i] > 0 && p.Res[i] - saved[i] < c[i]) return false; return true; }
@@ -104,14 +105,29 @@ namespace Cinzas.Core
             int mx = w.Map.W / 2, my = w.Map.H / 2, dx = mx - hq.Cx, dy = my - hq.Cy, m = Math.Max(1, Math.Max(Math.Abs(dx), Math.Abs(dy))); int bx = hq.Cx + dx * 11 / m, by = hq.Cy + dy * 11 / m; stageX = hq.Cx; stageY = hq.Cy + 4 * Math.Sign(dy);
             for (int r = 0; r < 8; r++) for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) { int x = bx + i, y = by + j; if (Math.Max(Math.Abs(i), Math.Abs(j)) != r || !w.Map.In(x, y) || !w.Map.Free(x, y) || w.Map.Water[y * w.Map.W + x]) continue; stageX = x; stageY = y; return; }
         }
+        // Fora de Controle: junta um grupo, limpa a cidade mais urgente e volta a procurar. Os aliados dividem as cidades entre si.
+        int alvoCidade = -1;
+        void Limpar(List<Entity> army, bool ameaca)
+        {
+            for (int f = 0; f < World.Familias; f++) { int q = Tech.Cura + f; if (hq.Queue.Count < 3 && w.Offers(hq, q) && p.Can(p.ItemCost(q)) && !w.Builds.Exists(b => b.Queue.Contains(q))) { o.Add(new Command(me, Cmd.Train, hq.Id, q)); break; } }
+            var chao = army.FindAll(a => a.D.Layer == Layer.Ground && a.D.Dmg > 0); int forca = 0; foreach (var a in chao) forca += a.D.Pop; bool emCampo = strike.Count > 0; if (emCampo && forca < 3) { foreach (var a in chao) if (strike.Contains(a.Id)) Go(a, Cmd.Move, stageX, stageY); strike.Clear(); alvoCidade = -1; return; }
+            if (!emCampo && (ameaca || forca < 5 + 2 * w.Crises)) { foreach (var a in chao) if (a.Order == Order.Idle && ToStage(a) > Cells(7) && (w.Tick / 10 + a.Id) % 4 == 0) Go(a, Cmd.March, stageX, stageY); return; }
+            if (alvoCidade < 0 || w.Cidades[alvoCidade].Amount == 0 || w.Tick % 300 < 10)
+            {
+                int nota = int.MinValue; alvoCidade = -1; for (int i = 0; i < w.Cidades.Count; i++) { var c = w.Cidades[i]; if (c.Amount == 0) continue; int d = (int)Math.Sqrt(World.Dist2(hq, c) / 1e6), v = c.Amount * 45 - d + (w.Cura[World.FamiliaDe(i)] ? -25 : Math.Min(20, w.Fragmentos[World.FamiliaDe(i)] * 5)) + (i * 7 + me * 5) % 12; if (v > nota) { nota = v; alvoCidade = i; } }
+            }
+            if (alvoCidade < 0) { strike.Clear(); return; } var alvo = w.Cidades[alvoCidade]; foreach (var a in army) if (a.D.Pop > 0) strike.Add(a.Id);
+            foreach (var a in army) { if (a.D.Layer != Layer.Ground || a.D.Dmg == 0) { if (a.Order == Order.Idle && World.Dist2(a, alvo) > Cells(6)) Go(a, a.T == K.Medic ? Cmd.Move : Cmd.March, alvo.Cx, alvo.Cy + 4); } else if (a.Order != Order.Rescue || a.Target != alvo.Id) o.Add(new Command(me, Cmd.Rescue, a.Id, alvo.Id)); }
+        }
         void Fight(List<Entity> army)
         {
             if (stageX < 0 || w.Tick % 600 < 10) Stage(); strike.RemoveWhere(id => w.Get(id) == null);
             if (target < 0 || !w.P[target].Alive) { target = -1; long bd = long.MaxValue; foreach (var b in w.Builds) if (b.T == K.Hq && b.Owner != me && b.Owner != w.Rebel) { long d = World.Dist2(hq, b) + rng.Next(2000) * 1000000L; if (d < bd) { bd = d; target = b.Owner; } } }
             var goal = target < 0 ? null : w.Builds.Find(b => b.Owner == target && b.T == K.Hq); int gy = goal == null ? 0 : goal.Cy + (goal.Cy < w.Map.H / 2 ? 3 : -4);
-            Entity? threat = null; int danger = 0; foreach (var u in w.Units) if (u.Owner >= 0 && u.Owner != me && u.D.Dmg > 0 && !u.D.IsWorker && World.Dist2(hq, u) < Cells(20) && w.Sees(me, u)) { threat ??= u; danger += u.D.Pop; }
+            Entity? threat = null; int danger = 0; foreach (var u in w.Units) if (u.Owner >= 0 && u.Owner != me && u.D.Dmg > 0 && !u.D.IsWorker && w.Hostile(me, u.Owner) && World.Dist2(hq, u) < Cells(20) && w.Sees(me, u)) { threat ??= u; danger += u.D.Pop; }
             var group = new List<Entity>(); var home = new List<Entity>(); int force = 0; foreach (var a in army) if (strike.Contains(a.Id)) { group.Add(a); force += a.D.Pop; } else home.Add(a);
             if (threat != null) foreach (var a in home) if (a.Order == Order.Idle || a.Order == Order.March && (w.Tick / 10 + a.Id) % 5 == 0) Go(a, Cmd.March, threat.Cx, threat.Cy);
+            if (w.Modo == World.Controle) { Limpar(army, threat != null); return; }
             if (goal == null) return;
             if (group.Count > 0)
             {

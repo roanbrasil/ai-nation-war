@@ -159,6 +159,23 @@ Six variations were tested, and none was adopted:
 
 To follow one match step by step, run `dotnet run -c Release --project Sim -- parou 315`.
 
+## Game modes
+
+`World.Modo` selects the rules: 0 Conquest, 1 Out of Control (`Core/Controle.cs`), 2 Colonies (`Core/Colonias.cs`, computer player in `Core/BotColono.cs`). Panels, market and help are in `Game/src/Modos.cs`; menu icons come from `Art/icones_modos.py`.
+
+The start line of a match is now `COMECA8` and carries the mode. Matches saved with `COMECA7` still open, as Conquest. Conquest itself did not change: in four 6,000-tick bot matches, the state hashes were identical before and after this work. The network version is 8, so older clients cannot join newer rooms.
+
+Bot-only matches, normal difficulty, on 2026-12-31:
+
+| Mode | Matches | Result | Average length |
+|---|---|---|---|
+| Out of Control, 2 nations | 12 | 10 won, 2 lost | 17.8 min |
+| Colonies, 4 nations | 60 | all finished; wins per seat 15/11/15/19 | 12.3 min |
+
+These measure bots, not people. The Out of Control sample is small.
+
+Screen tests: `PLACA=1 ./foto.sh 1280x720 modos:<folder>[:menu|controle|colonias]`.
+
 ## More documents
 
 - [Comparison with other games](COMPARISON.md)

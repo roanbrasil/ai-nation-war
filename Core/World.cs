@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Cinzas.Core
 {
     public enum Order { Idle, Move, March, Gather, Attack, Build, Board, Unload, Rescue }
-    public enum Cmd { Move, March, Gather, Attack, Work, Board, Unload, Rescue, Train, Cancel, Rally, Place, Stop, Demolish, Hack }
+    public enum Cmd { Move, March, Gather, Attack, Work, Board, Unload, Rescue, Train, Cancel, Rally, Place, Stop, Demolish, Hack, Trade, Offer, Accept }
 
     public sealed class Entity
     {
@@ -26,23 +26,23 @@ namespace Cinzas.Core
         public byte[] Vis = null!; // 0 nunca visto, 1 já explorado, 2 visível agora
         public Nation N => Defs.Nations[Nation];
         public int[] Cost(K k) { var d = Defs.Of(k); int p = d.Class == Kls.Air ? N.AirCost : d.Class == Kls.Robot || k == K.Drone && N.RobotCost < 100 ? N.RobotCost : d.Class == Kls.Vehicle ? N.TankCost : d.Class == Kls.Ship ? N.ShipCost : 100; if (p == 100) return d.Cost; var c = (int[])d.Cost.Clone(); for (int i = 0; i < c.Length; i++) c[i] = c[i] * p / 100; return c; }
-        public int[] ItemCost(int q) => q < 100 ? Cost((K)q) : q == Tech.Era ? Defs.EraCost[Math.Min(Era, 2)] : Defs.TechCost(q, q == Tech.Weapon ? Weapon : q == Tech.Armor ? Armor : Gather);
+        public int[] ItemCost(int q) => q < 100 ? Cost((K)q) : q == Tech.Era ? Defs.EraCost[Math.Min(Era, 2)] : q >= Tech.Cura ? Defs.ModoCost(q) : Defs.TechCost(q, q == Tech.Weapon ? Weapon : q == Tech.Armor ? Armor : Gather);
         public bool Can(int[] c) { for (int i = 0; i < c.Length; i++) if (Res[i] < c[i]) return false; return true; }
         public void Pay(int[] c, int sign = -1) { for (int i = 0; i < c.Length; i++) Res[i] += sign * c[i]; }
         public void Add(Res r, int n) { int i = (int)r; Res[i] = Math.Min(Math.Max(Store, Res[i]), Res[i] + n); }
     }
 
     /// Regras do jogo. Só inteiros: float pode divergir entre máquinas e impediria replay e multiplayer lockstep.
-    public sealed class World
+    public sealed partial class World
     {
         public const int Tile = 1000, TicksPerSecond = 10, CarryMax = 10, MaxPop = 120, Hostages = 12, RescueWork = 50;
         public readonly Map Map; public readonly Player[] P; public readonly int Rebel; public readonly Planet Planet; public int Tick; public int Winner = -1; public bool Over;
         public readonly List<Entity> Units = new List<Entity>(), Builds = new List<Entity>(), Nodes = new List<Entity>(); // Units inclui animais
         public readonly List<string> Log = new List<string>(); public readonly List<(int X, int Y, int R)> Blasts = new List<(int, int, int)>(); // para a tela; limpos a cada tick
         readonly Dictionary<int, Entity> byId = new Dictionary<int, Entity>(); readonly Dictionary<int, int> damage = new Dictionary<int, int>(), killer = new Dictionary<int, int>(); readonly List<Entity>[] grid; readonly int gw, gh; const int G = 4; int next = 1; readonly List<int> hurt = new List<int>();
-        public World(Map map, int[] nations, int planet = 0)
+        public World(Map map, int[] nations, int planet = 0, int modo = Conquista, int nivel = 1)
         {
-            Planet = Defs.Planets[planet];             Map = map; Rebel = nations.Length; P = new Player[nations.Length + 1]; for (int i = 0; i < P.Length; i++) P[i] = new Player { Index = i, Nation = i == Rebel ? Defs.Nations.Length - 1 : nations[i], Vis = new byte[map.W * map.H], Hacked = new int[nations.Length + 1], Era = i == Rebel ? 3 : 0 };
+            Modo = modo; Nivel = nivel; Planet = Defs.Planets[planet];             Map = map; Rebel = nations.Length; P = new Player[nations.Length + 1]; for (int i = 0; i < P.Length; i++) P[i] = new Player { Index = i, Nation = i == Rebel ? Defs.Nations.Length - 1 : nations[i], Vis = new byte[map.W * map.H], Hacked = new int[nations.Length + 1], Era = i == Rebel ? 3 : 0 };
             gw = map.W / G + 1; gh = map.H / G + 1; grid = new List<Entity>[gw * gh]; for (int i = 0; i < grid.Length; i++) grid[i] = new List<Entity>();
         }
         public Entity? Get(int id) => byId.TryGetValue(id, out var e) ? e : null;
@@ -53,7 +53,7 @@ namespace Cinzas.Core
         {
             var d = Defs.Of(k); var e = new Entity { Id = next++, Owner = owner, T = k, D = d, X = x * Tile + d.Size * Tile / 2, Y = y * Tile + d.Size * Tile / 2, HomeX = x, HomeY = y }; e.Hp = MaxHp(e); e.Hidden = k == K.Commando; byId[e.Id] = e;
             if (d.IsUnit || d.IsAnimal) Units.Add(e);
-            else if (d.IsBuilding) { Builds.Add(e); if (!ready) { e.Built = 0; e.Hp = Math.Max(1, d.Hp / 10); } Solid(e, k == K.Gate ? (byte)(owner + 2) : (byte)1); }
+            else if (d.IsBuilding) { Builds.Add(e); if (!ready) { e.Built = 0; e.Hp = Math.Max(1, d.Hp / 10); } if (k != K.Road) Solid(e, k == K.Gate ? (byte)(owner + 2) : (byte)1); }
             else { Nodes.Add(e); e.Amount = k switch { K.Tree => 90, K.OilSpring => 1, K.City => Hostages, K.UraniumMine => 600, K.IronMine => 4000, K.Carcass => 0, _ => 1500 }; if (k != K.Carcass && k != K.OilSpring) Solid(e, 1); }
             return e;
         }
@@ -66,11 +66,10 @@ namespace Cinzas.Core
             if (a.D.Size > 1) { int h = a.D.Size * Tile / 2; dx = Math.Max(0, dx - h); dy = Math.Max(0, dy - h); } return dx * dx + dy * dy;
         }
         static bool Within(Entity a, Entity b, int r) => Dist2(a, b) <= (long)r * r;
-        public bool Hostile(int a, int b) => a != b && b >= 0 && a >= 0;
         public byte See(int side, int x, int y) => P[side].Vis[y * Map.W + x];
         public bool Sees(int side, Entity e)
         {
-            if (e.Owner == side || side < 0) return true; if (e.Hidden) return false; if (side == Rebel) return true; if (e.D.Size == 1) return See(side, e.Cx, e.Cy) == 2;
+            if (e.Owner == side || side < 0 || Aliados(side, e.Owner)) return true; if (e.Hidden) return false; if (side == Rebel) return true; if (e.D.Size == 1) return See(side, e.Cx, e.Cy) == 2;
             for (int y = e.Oy; y < e.Oy + e.D.Size; y++) for (int x = e.Ox; x < e.Ox + e.D.Size; x++) if (See(side, x, y) == 2) return true; return false;
         }
 
@@ -80,7 +79,7 @@ namespace Cinzas.Core
             if (Tick % 5 == 0) Vision(); if (Tick % 10 == 0) Economy();
             int n = Units.Count; for (int i = 0; i < n; i++) { var e = Units[i]; e.Fired = false; if (e.Inside == 0) { if (e.D.IsAnimal) Beast(e); else Act(e); } }
             Apart(); n = Builds.Count; for (int i = 0; i < n; i++) { Builds[i].Fired = false; Structure(Builds[i]); }
-            Damage(); Tick++;
+            Damage(); if (!Over && Modo == Controle) PassoControle(); else if (!Over && Modo == Colonias) PassoColonias(); Tick++;
         }
         void Grid() { foreach (var g in grid) g.Clear(); foreach (var e in Units) if (e.Inside == 0) grid[e.Cy / G * gw + e.Cx / G].Add(e); }
 
@@ -106,8 +105,10 @@ namespace Cinzas.Core
         readonly Dictionary<int, (int, int)[]> disks = new Dictionary<int, (int, int)[]>();
         void Vision()
         {
+            if (Modo == Colonias) return; // tabuleiro aberto: todos enxergam tudo
             foreach (var p in P) if (p.Index != Rebel) for (int i = 0; i < p.Vis.Length; i++) if (p.Vis[i] == 2) p.Vis[i] = 1;
             foreach (var e in Units) if (e.Owner >= 0 && e.Owner != Rebel && e.Inside == 0) Look(e); foreach (var e in Builds) if (e.Owner != Rebel) Look(e);
+            if (Modo == Controle) for (int i = 0; i < Map.W * Map.H; i++) { byte v = 0; foreach (var p in P) if (p.Index != Rebel && p.Vis[i] > v) v = p.Vis[i]; if (v > 0) foreach (var p in P) if (p.Index != Rebel) p.Vis[i] = v; }
         }
         void Look(Entity e)
         {
@@ -118,7 +119,7 @@ namespace Cinzas.Core
         // ---------- ordens ----------
         public bool CanPlace(int side, K k, int x, int y)
         {
-            var d = Defs.Of(k); if (!d.IsBuilding || d.Era > P[side].Era || d.Max > 0 && Count(side, k) >= d.Max) return false; int water = 0, land = 0; bool spring = false;
+            var d = Defs.Of(k); if (!d.IsBuilding || d.Era > P[side].Era || d.Max > 0 && Count(side, k) >= d.Max) return false; if (Modo == Colonias ? !CabeColonias(side, k, x, y) : k >= K.Colony) return false; int water = 0, land = 0; bool spring = false;
             for (int j = y; j < y + d.Size; j++) for (int i = x; i < x + d.Size; i++) { if (!Map.In(i, j) || !Map.Free(i, j) || P[side].Vis[j * Map.W + i] == 0) return false; if (Map.Water[j * Map.W + i]) water++; else land++; }
             foreach (var n in Nodes) if (n.T == K.OilSpring || n.T == K.Carcass) { if (n.T == K.OilSpring && n.Ox == x && n.Oy == y) spring = true; else if (n.T == K.OilSpring && x < n.Ox + 2 && x + d.Size > n.Ox && y < n.Oy + 2 && y + d.Size > n.Oy) return false; }
             if (k == K.OilRig) return spring; if (spring) return false; if (k == K.Port) { if (water < 3 || land < 2) return false; } else if (water > 0) return false;
@@ -146,12 +147,13 @@ namespace Cinzas.Core
             {
                 var k = (K)c.C; if (!CanPlace(c.Side, k, c.A, c.B) || !p.Can(p.Cost(k))) return; p.Pay(p.Cost(k)); var b = Add(c.Side, k, c.A, c.B, false); var w = Get(c.Unit); if (w != null && w.Owner == c.Side && w.D.IsWorker) { if (w.Order != Order.Build || Get(w.Target) == null) { w.Order = Order.Build; w.Target = b.Id; } } return;
             }
+            if (c.Type >= Cmd.Trade) { if (Modo == Colonias && c.Side < Rebel) { if (c.Type == Cmd.Trade) Banco(c.Side, c.A, c.B); else if (c.Type == Cmd.Offer) Oferecer(c.Side, c.A, c.B, c.C); else Aceitar(c.Side, c.A); } return; }
             if (c.Type == Cmd.Hack) { var h = Get(c.A); if (h != null) Hack(c.Side, h); return; }
             var e = Get(c.Unit); if (e == null || e.Owner != c.Side) return;
             if (e.D.IsBuilding)
             {
                 if (c.Type == Cmd.Rally) { e.RallyX = c.A; e.RallyY = c.B; e.RallyTarget = c.C; }
-                else if (c.Type == Cmd.Demolish) { if (e.T != K.Hq) Hit(e, 1 << 28, null); }
+                else if (c.Type == Cmd.Demolish) { if (e.T != K.Hq && Modo != Colonias) Hit(e, 1 << 28, null); }
                 else if (c.Type == Cmd.Cancel) { if (c.A < e.Queue.Count) { p.Pay(p.ItemCost(e.Queue[c.A]), 1); e.Queue.RemoveAt(c.A); if (c.A == 0) e.Progress = 0; } }
                 else if (c.Type == Cmd.Train && Offers(e, c.A) && e.Queue.Count < 8)
                 {
@@ -162,12 +164,12 @@ namespace Cinzas.Core
             }
             if (e.Inside != 0) return; if (c.Type == Cmd.Move || c.Type == Cmd.March || c.Type == Cmd.Unload) { if (!Map.In(c.A, c.B)) return; e.Order = c.Type == Cmd.Move ? Order.Move : c.Type == Cmd.March ? Order.March : Order.Unload; e.TX = c.A; e.TY = c.B; if (c.Type == Cmd.Unload && e.D.Capacity == 0) e.Order = Order.Move; return; }
             if (c.Type == Cmd.Stop) { e.Order = Order.Idle; return; } var t = Get(c.A); if (t == null) return; var o = c.Type switch { Cmd.Gather => Order.Gather, Cmd.Attack => Order.Attack, Cmd.Work => Order.Build, Cmd.Board => Order.Board, Cmd.Rescue => Order.Rescue, _ => Order.Idle };
-            bool ok = o == Order.Gather ? e.D.IsWorker && (t.D.IsNode && t.T != K.OilSpring || t.D.IsAnimal && e.D.Dmg > 0 || t.T == K.Farm && t.Owner == e.Owner && t.Done) : o == Order.Attack ? CanHit(e, t) && t.Owner != e.Owner : o == Order.Build ? Mends(e, t) && (t.D.IsBuilding || Hurt(t)) : o == Order.Board ? Fits(e, t) : o == Order.Rescue && t.T == K.City && e.D.Class != Kls.Ship && e.D.Class != Kls.Air;
+            bool ok = o == Order.Gather ? Modo != Colonias && e.D.IsWorker && (t.D.IsNode && t.T != K.OilSpring || t.D.IsAnimal && e.D.Dmg > 0 || t.T == K.Farm && t.Owner == e.Owner && t.Done) : o == Order.Attack ? CanHit(e, t) && t.Owner != e.Owner && (t.Owner < 0 || Hostile(e.Owner, t.Owner)) : o == Order.Build ? Mends(e, t) && (t.D.IsBuilding || Hurt(t)) : o == Order.Board ? Fits(e, t) : o == Order.Rescue && t.T == K.City && e.D.Class != Kls.Ship && e.D.Class != Kls.Air;
             if (!ok) return; e.Order = o; e.Target = t.Id; if (o == Order.Gather) { e.TX = t.Cx; e.TY = t.Cy; if (!t.D.IsAnimal) { var r = Defs.ResOf(t.T); if (r != e.CarryRes) { e.Carry = 0; e.CarryRes = r; } } }
         }
         public bool Offers(Entity b, int q)
         {
-            if (!b.Done) return false; var p = P[b.Owner]; if (q == Tech.Era) return b.T == K.Hq && p.Era < 3; if (q == Tech.Key) return b.T == K.Cyber && p.Keys < 3; if (q > Tech.Era) return b.T == K.Lab && (q == Tech.Weapon ? p.Weapon : q == Tech.Armor ? p.Armor : p.Gather) < 3; var d = Defs.Of((K)q); return d.IsUnit && d.At == b.T && d.Era <= p.Era;
+            if (!b.Done) return false; if (Modo == Colonias) return OfereceColonias(b, q); if (q >= Tech.Cura) return Modo == Controle && b.T == K.Hq && q < Tech.Cura + Familias && !Cura[q - Tech.Cura] && Fragmentos[q - Tech.Cura] >= FragmentosDaCura; var p = P[b.Owner]; if (q == Tech.Era) return b.T == K.Hq && p.Era < 3; if (q == Tech.Key) return b.T == K.Cyber && p.Keys < 3; if (q > Tech.Era) return b.T == K.Lab && (q == Tech.Weapon ? p.Weapon : q == Tech.Armor ? p.Armor : p.Gather) < 3; var d = Defs.Of((K)q); return d.IsUnit && d.At == b.T && d.Era <= p.Era;
         }
         public bool Fits(Entity e, Entity t) => e.D.IsUnit && e.Inside == 0 && t.Owner == e.Owner && t.D.Capacity > 0 && t.Id != e.Id && e.D.Capacity == 0 && e.D.Layer == Layer.Ground && Load(t) + Weight(e) <= t.D.Capacity && (t.T is K.SeaLift or K.Shuttle || e.D.Pop == 1 && e.T != K.Scout);
         static int Weight(Entity e) => e.D.Pop; static int Load(Entity t) => t.Load;
@@ -192,7 +194,7 @@ namespace Cinzas.Core
                 case Order.Unload: if (Go(e, e.TX, e.TY, 1)) { Drop(e); e.Order = Order.Idle; } break;
                 case Order.Rescue:
                 {
-                    var t = Get(e.Target); if (t == null || t.Amount == 0) { e.Order = Order.Idle; break; } var g = Foe(e, d.Range + 1, false); if (g != null) { Fire(e, g); break; } if (!Within(e, t, Tile * 3 / 2)) { GoTo(e, t); break; }
+                    var t = Get(e.Target); if (t == null || t.Amount == 0) { e.Order = Order.Idle; break; } var g = Foe(e, d.Range + 1, false); if (g != null) { Fire(e, g); break; } if (!Within(e, t, Tile * 3 / 2)) { GoTo(e, t); break; } if (Modo == Controle) { Limpar(e, t); break; }
                     if (++t.Progress >= RescueWork) { t.Progress = 0; t.Amount--; var p = P[e.Owner]; p.Rescued++; if (p.Rescued % 3 == 0) foreach (var b in Builds) if (b.T == K.Hq && b.Owner == e.Owner && b.Done) { Spawn(b, K.Rifle); break; } p.Add(Res.Food, 25); }
                     break;
                 }
@@ -303,7 +305,8 @@ namespace Cinzas.Core
         {
             if (b.Doom != 0 && Tick >= b.Doom) { Hit(b, 1 << 28, null); return; } if (!b.Done) return; if (b.Cool > 0) b.Cool--; var p = P[b.Owner];
             if (b.D.Dmg > 0 && (b.D.Energy >= 0 || p.Eff >= 60 || b.Owner == Rebel)) { var f = Foe(b, b.D.Range, false); if (f != null) Fire(b, f); } if (b.Queue.Count == 0) return;
-            int q = b.Queue[0], need = q < 100 ? Defs.Of((K)q).Time : q == Tech.Era ? Defs.EraTime[Math.Min(2, p.Era)] : 400; b.Progress += b.D.Energy < 0 ? p.Eff : 100; if (b.Progress < need * 100) return; b.Progress = 0; b.Queue.RemoveAt(0);
+            int q = b.Queue[0], need = q < 100 ? Defs.Of((K)q).Time : q == Tech.Era ? Defs.EraTime[Math.Min(2, p.Era)] : Defs.TechTime(q); b.Progress += b.D.Energy < 0 ? p.Eff : 100; if (b.Progress < need * 100) return; b.Progress = 0; b.Queue.RemoveAt(0);
+            if (q >= Tech.Cura) { if (q == Tech.Metropole) Promover(b); else if (q == Tech.Invencao) { Invencoes[b.Owner]++; Log.Add($"{b.Owner}:Invenção pronta: 1 ponto"); } else Curar(q - Tech.Cura); return; }
             if (q == Tech.Era) { p.Era++; Log.Add($"{b.Owner}:{Defs.EraNames[p.Era]}"); } else if (q == Tech.Weapon) p.Weapon++; else if (q == Tech.Armor) { p.Armor++; } else if (q == Tech.Gather) p.Gather++; else if (q == Tech.Key) p.Keys++; else Spawn(b, (K)q); if (q > Tech.Era) Log.Add($"{b.Owner}:{Tech.Names[q - 100]}: pesquisa concluída");
         }
         public Entity? Spawn(Entity b, K k)
@@ -384,12 +387,12 @@ namespace Cinzas.Core
             for (int i = 0; i < hurt.Count; i++)
             {
                 var e = Get(hurt[i]); if (e == null) continue; e.Hp -= damage[e.Id]; if (e.Hp > 0) continue; dead.Add(e);
-                if (killer.TryGetValue(e.Id, out int k) && Get(k) is { } by && by.Owner >= 0) { P[by.Owner].Killed++; if (e.Owner >= 0 && by.D.IsUnit) { Experience(by, Math.Max(1, e.D.Pop)); } }
+                if (killer.TryGetValue(e.Id, out int k) && Get(k) is { } by && by.Owner >= 0) { P[by.Owner].Killed++; Abatido(e, by); if (e.Owner >= 0 && by.D.IsUnit) { Experience(by, Math.Max(1, e.D.Pop)); } }
             }
             hurt.Clear(); damage.Clear(); killer.Clear();
             foreach (var e in dead)
             {
-                if (Get(e.Id) == null) continue; Remove(e); if (e.Owner >= 0) P[e.Owner].Lost++; if (e.D.IsBuilding) Solid(e, 0);
+                if (Get(e.Id) == null) continue; Remove(e); if (e.Owner >= 0) P[e.Owner].Lost++; if (e.D.IsBuilding && e.T != K.Road) Solid(e, 0);
                 if (e.D.IsAnimal) { var c = Add(-1, K.Carcass, e.Cx, e.Cy); c.Amount = e.T == K.Boar ? 320 : e.T == K.Deer ? 120 : 60; foreach (var u in Units) if (u.Order == Order.Gather && u.Target == e.Id) { u.Target = c.Id; if (u.CarryRes != Res.Food) { u.Carry = 0; u.CarryRes = Res.Food; } } }
                 if (e.D.Capacity > 0) for (int i = Units.Count - 1; i >= 0; i--) if (Units[i].Inside == e.Id) { P[e.Owner].Lost++; Remove(Units[i]); }
                 if (e.T == K.Nuclear && e.Done && e.Amount > 0) { Blasts.Add((e.X, e.Y, 7)); foreach (var u in Units) if (u.Inside == 0 && Within(e, u, 7 * Tile)) Hit(u, 700, null); foreach (var b in Builds) if (Within(e, b, 5 * Tile)) Hit(b, 700, null); }
@@ -397,7 +400,7 @@ namespace Cinzas.Core
             if (dead.Exists(e => e.T == K.Hq))
             {
                 int alive = 0, w = -1; foreach (var p in P) { if (p.Index == Rebel || !p.Alive) continue; if (!Builds.Exists(b => b.T == K.Hq && b.Owner == p.Index)) { p.Alive = false; Log.Add($"{p.Index}:caiu"); foreach (var u in Units) if (u.Owner == p.Index) Hit(u, 1 << 28, null); foreach (var b in Builds) if (b.Owner == p.Index) Hit(b, 1 << 28, null); } else { alive++; w = p.Index; } }
-                if (alive <= 1) { Over = true; Winner = w; }
+                if (Modo == Controle) { if (alive == 0) Acabar(Rebel); } else if (alive <= 1) { Over = true; Winner = w; }
             }
         }
         void Remove(Entity e) { byId.Remove(e.Id); if (e.D.IsUnit || e.D.IsAnimal) { Units.Remove(e); if (e.Inside != 0 && Get(e.Inside) is { } t) t.Load -= Weight(e); } else if (e.D.IsBuilding) Builds.Remove(e); else Nodes.Remove(e); }
@@ -407,7 +410,7 @@ namespace Cinzas.Core
         {
             ulong h = 14695981039346656037UL; void M(int v) { h = (h ^ (uint)v) * 1099511628211UL; } M(Tick); M(Winner);
             foreach (var p in P) { foreach (int r in p.Res) M(r); M(p.Era); M(p.Cap); M(p.Pop); M(p.Eff); M(p.Rescued); M(p.Weapon); M(p.Armor); M(p.Gather); M(p.Keys); foreach (int q in p.Hacked) M(q); int v = 0; foreach (byte b in p.Vis) v = v * 31 + b; M(v); }
-            foreach (var l in new[] { Units, Builds, Nodes }) foreach (var e in l) { M(e.Id); M(e.Owner); M((int)e.T); M(e.X); M(e.Y); M(e.Hp); M(e.Cool); M((int)e.Order); M(e.Target); M(e.TX); M(e.TY); M(e.Carry); M((int)e.CarryRes); M(e.Amount); M(e.Progress); M(e.Built); M(e.Kills); M(e.Doom); M(e.Inside); M(e.Hidden ? 1 : 0); foreach (int q in e.Queue) M(q); } return h;
+            foreach (var l in new[] { Units, Builds, Nodes }) foreach (var e in l) { M(e.Id); M(e.Owner); M((int)e.T); M(e.X); M(e.Y); M(e.Hp); M(e.Cool); M((int)e.Order); M(e.Target); M(e.TX); M(e.TY); M(e.Carry); M((int)e.CarryRes); M(e.Amount); M(e.Progress); M(e.Built); M(e.Kills); M(e.Doom); M(e.Inside); M(e.Hidden ? 1 : 0); foreach (int q in e.Queue) M(q); } if (Modo != Conquista) HashModo(M); return h;
         }
     }
 }

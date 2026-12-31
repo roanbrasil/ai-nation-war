@@ -6,8 +6,8 @@ namespace Cinzas.Core
     public static class MapGen
     {
         public const int Size = 176; // era 112: agora há muito mais mapa escuro para explorar
-        public static World Create(uint seed, int[] nations, int planet = 0) { for (uint k = 0; ; k++) { var w = Try(seed + k * 1000, nations, planet); if (w != null) return w; } }
-        static World? Try(uint seed, int[] nations, int planet)
+        public static World Create(uint seed, int[] nations, int planet = 0, int modo = 0, int nivel = 1) { if (modo == World.Colonias) return Tabuleiro.Criar(seed, nations, planet, nivel); for (uint k = 0; ; k++) { var w = Try(seed + k * 1000, nations, planet, modo, nivel); if (w == null) continue; if (modo == World.Controle) w.ComecarControle(seed); return w; } }
+        static World? Try(uint seed, int[] nations, int planet, int modo, int nivel)
         {
             var r = new Rng(seed); const int S = Size, C = S / 2; var m = new Map(S, S); int n = nations.Length;
             // água: contorno irregular suavizado, calculado num quarto
@@ -17,7 +17,7 @@ namespace Cinzas.Core
                 int dx = C - x, dy = C - y, ang = dx + dy == 0 ? 0 : 90 * dx / (dx + dy), d = (dx * dx + dy * dy) * 100; bool wet = d < rad[ang] * rad[ang] && dx * dx + dy * dy > 38;
                 m.Water[y * S + x] = m.Water[y * S + S - 1 - x] = m.Water[(S - 1 - y) * S + x] = m.Water[(S - 1 - y) * S + S - 1 - x] = wet;
             }
-            var w = new World(m, nations, planet); var taken = new bool[S * S];
+            var w = new World(m, nations, planet, modo, nivel); var taken = new bool[S * S];
             bool Put(K k, int x, int y, int amount = 0, bool wet = false) // x, y no quarto de cima à esquerda
             {
                 int s = Defs.Of(k).Size; if (x < 1 || y < 1 || x + s > C || y + s > C) return false; for (int j = y; j < y + s; j++) for (int i = x; i < x + s; i++) if (taken[j * S + i] || m.Water[j * S + i] != wet) return false;
@@ -32,7 +32,11 @@ namespace Cinzas.Core
             void Grove(int x, int y, int rd, int dens) { for (int j = -rd; j <= rd; j++) for (int q = -rd; q <= rd; q++) if (q * q + j * j <= rd * rd && r.Next(100) < dens) Put(K.Tree, x + q, y + j); }
             Grove(B + 1, B - 8, 2, 80); Grove(B + 11, B + 6, 2, 80); Grove(B - 8, B + 14, 3, 72); Grove(B + 15, B - 12, 3, 72);
             // cidades-prisão guardadas pelas IAs rebeldes, a meio caminho entre dois cantos (ficam em cima do eixo de simetria)
-            foreach (var (x, y) in new[] { (C - 2, 14), (14, C - 2) }) for (int q = 0; q < 2; q++)
+            if (modo == World.Controle) foreach (var (cx, cy) in new[] { (C - 2, 14), (C - 2, 48), (46, 46), (158, C - 2), (124, C - 2), (126, 46), (C - 2, 158), (C - 2, 124), (126, 126), (14, C - 2), (48, C - 2), (46, 126) }) // três por família: norte, leste, sul, oeste
+            {
+                w.Cidades.Add(w.Add(-1, K.City, cx, cy)); for (int j = -1; j < 5; j++) for (int i = -1; i < 5; i++) taken[(cy + j) * S + cx + i] = true;
+            }
+            else foreach (var (x, y) in new[] { (C - 2, 14), (14, C - 2) }) for (int q = 0; q < 2; q++)
             {
                 int cx = q == 0 ? x : S - 4 - x, cy = q == 0 ? y : S - 4 - y; w.Add(-1, K.City, cx, cy); for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) if (m.In(cx + i, cy + j)) taken[(cy + j) * S + cx + i] = true;
                 foreach (var (gx, gy, k) in new[] { (-2, 1, K.Humanoid), (5, 2, K.Humanoid), (2, 5, K.Dog), (1, -2, K.Dog) }) if (n > 0) w.Add(w.Rebel, k, cx + gx, cy + gy);

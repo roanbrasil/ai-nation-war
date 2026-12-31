@@ -17,6 +17,22 @@ godot --path .
 
 If `godot` is not on your PATH, copy the two variables described in `env.sh` into a file named `env.local.sh`, then start the game with `./jogar.sh`. The game language is Portuguese, with English available in the menu.
 
+## Game modes
+
+Choose **New game** in the menu, or create a room under **Play online** (up to 4 people, empty seats can be filled by the computer).
+
+| Mode | Goal | Players |
+|---|---|---|
+| Conquest | Destroy the other command centers | 2 to 4 nations |
+| Out of Control | Everyone against the rebel AI: clean infected cities and create four antiviruses before the eighth outbreak | 1 to 4 allies |
+| Colonies | First to 10 points on a board of 19 sectors: found colonies, open roads, trade | 2 to 4 nations |
+
+![Out of Control: soldiers cleaning an infected city](docs/mode-out-of-control.jpg)
+
+![Colonies: the whole board](docs/mode-colonies.jpg)
+
+Colonies uses no dice. Production follows a shuffled queue that every player can see.
+
 ## Start with the mini game
 
 `tutorial/` holds a small, complete strategy game (rules, tests, bot, simulator, 3D view, one Blender building). It is the project built step by step in the article, and the best place to learn how the big one works.

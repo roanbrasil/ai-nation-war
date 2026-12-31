@@ -17,6 +17,7 @@ public partial class Visao : Node3D
         [K.Worker] = "operario", [K.Scout] = "atlas8", [K.Rifle] = "soldado", [K.Rocket] = "foguete", [K.Sniper] = "atirador", [K.Medic] = "medico", [K.Commando] = "comando", [K.Tank] = "tanque_hd", [K.Artillery] = "caminhao", [K.Apc] = "transporte", [K.Collector] = "coletor", [K.Dog] = "cao", [K.Humanoid] = "humanoide", [K.HeavyBot] = "tita", [K.Spider] = "caminhante", [K.Siege] = "cerco", [K.Gunship] = "heli_hd", [K.Fighter] = "caca", [K.Drone] = "drone", [K.AirLift] = "cargueiro", [K.Patrol] = "lancha", [K.Destroyer] = "destroier", [K.SeaLift] = "balsa",
         [K.Hq] = "bastiao", [K.House] = "alojamento", [K.Depot] = "armazem", [K.Farm] = "plantacao", [K.Barracks] = "quartel", [K.Robotics] = "robotica", [K.Factory] = "forja", [K.Airfield] = "aeroporto", [K.Port] = "porto", [K.Lab] = "laboratorio", [K.Refinery] = "refinaria", [K.ChipFab] = "chips", [K.OilRig] = "petroleo", [K.Wind] = "eolica", [K.Solar] = "solar", [K.Thermal] = "termica", [K.Nuclear] = "nuclear", [K.Wall] = "muro", [K.Gate] = "portao", [K.Turret] = "torre", [K.AntiAir] = "antiaerea", [K.Laser] = "laser", [K.Radar] = "radar", [K.Firewall] = "firewall", [K.Cyber] = "cyber",
         [K.Tree] = "arvore2", [K.StoneMine] = "mina_pedra", [K.IronMine] = "mina_ferro", [K.GoldMine] = "mina_ouro", [K.SiliconMine] = "mina_silicio", [K.GraphiteMine] = "mina_grafite", [K.UraniumMine] = "mina_uranio", [K.OilSpring] = "nascente", [K.Carcass] = "carne", [K.Deer] = "cervo", [K.Boar] = "javali", [K.Wolf] = "lobo", [K.City] = "cidade",
+        [K.Colony] = "alojamento", [K.Metropolis] = "bastiao_e1", [K.Road] = "estrada",
     };
     // ---------- cores e bandeiras ----------
     static Color H(int c) => new((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
@@ -72,7 +73,7 @@ public partial class Visao : Node3D
         dono = E.Owner; var c = Cor(W, E.Owner).SrgbToLinear(); var d = E.Owner < 0 ? c : Par(W, E.Owner).B.SrgbToLinear(); int nat = E.Owner < 0 ? 0 : W.P[E.Owner].Nation; float pele = Sorte(3); pele *= pele; var q = new Color(c.R, c.G, c.B, nat); var q2 = new Color(d.R, d.G, d.B, pele); if (E.Owner >= 0 && bandeira == null) Hastear();
         foreach (var m in Pecas(this)) if (m != anel && m != rastro) { m.SetInstanceShaderParameter(Kit.Time, q); if (m != bandeira) m.SetInstanceShaderParameter("team2", q2); } if (bandeira != null) bandeira.Visible = E.Owner >= 0; anel.MaterialOverride = Anel();
     }
-    MeshInstance3D? bandeira;
+    MeshInstance3D? bandeira; OmniLight3D? luzCidade;
     /// Número fixo de 0 a 1 para esta unidade: altura, tom de pele, ritmo do passo.
     float Sorte(int k) { uint h = (uint)(E.Id * 2654435761u + k * 40503u); h ^= h >> 13; h *= 1274126177; h ^= h >> 16; return (h & 0xFFFF) / 65535f; }
     void Hastear()
@@ -81,7 +82,7 @@ public partial class Visao : Node3D
         {
             K.Tank => (corpo, new(-1.15f, 1.35f, -2.35f), .95f, 1.7f), K.Artillery => (corpo, new(-1.0f, 1.5f, 1.0f), .85f, 1.9f), K.Apc => (corpo, new(-1.0f, 1.6f, -2.5f), .9f, 1.5f), K.Siege => (corpo, new(0, .9f, -1.4f), .95f, 1.5f), K.HeavyBot => (corpo, new(-.26f, .55f, -.26f), .42f, .95f), K.Commando => (corpo, new(-.07f, .42f, -.22f), .26f, .62f),
             K.Patrol => (corpo, new(0, 1.0f, -3.4f), .9f, 1.7f), K.Destroyer => (corpo, new(0, 1.3f, -7.1f), 1.7f, 2.9f), K.SeaLift => (corpo, new(1.7f, 3.0f, -4.3f), 1.4f, 2.2f),
-            K.Hq => (miolo, new(3.6f, 0, 3.6f), 3.0f, 8.5f), K.Barracks or K.Factory or K.Lab or K.Robotics or K.Airfield or K.ChipFab or K.Cyber => (miolo, new(E.D.Size * 1.32f, 0, E.D.Size * 1.32f), 1.9f, 5.6f), K.Depot or K.Port or K.Refinery or K.Nuclear or K.Thermal => (miolo, new(E.D.Size * 1.32f, 0, E.D.Size * 1.32f), 1.6f, 4.6f), K.House => (miolo, new(E.D.Size * 1.28f, 0, E.D.Size * 1.28f), 1.2f, 3.6f), K.Turret => (miolo, new(-1.1f, 0, -1.1f), .9f, 3.6f), _ => null
+            K.Hq => (miolo, new(3.6f, 0, 3.6f), 3.0f, 8.5f), K.Metropolis => (miolo, new(0, 0, 0), 2.4f, 8.5f), K.Barracks or K.Factory or K.Lab or K.Robotics or K.Airfield or K.ChipFab or K.Cyber => (miolo, new(E.D.Size * 1.32f, 0, E.D.Size * 1.32f), 1.9f, 5.6f), K.Depot or K.Port or K.Refinery or K.Nuclear or K.Thermal => (miolo, new(E.D.Size * 1.32f, 0, E.D.Size * 1.32f), 1.6f, 4.6f), K.House or K.Colony => (miolo, new(E.D.Size * 1.28f, 0, E.D.Size * 1.28f), 1.2f, 3.6f), K.Turret => (miolo, new(-1.1f, 0, -1.1f), .9f, 3.6f), _ => null
         };
         if (b is { Pai: not null } q) bandeira = Kit.Bandeira(q.Pai, q.P, q.L, q.M);
     }
@@ -233,14 +234,14 @@ public partial class Visao : Node3D
         tipo = 'a'; L1 = l1 * s; L2 = l2 * s; comp = s; altura = alt * s; Raio = raio; AlturaTotal = alt + 1.2f; corpo = new Node3D { Position = new(0, altura, 0), Scale = Vector3.One * s }; AddChild(corpo); No("corpo", default, corpo); arma = No("arma", default, corpo); int k = 0;
         foreach (float z in zs) foreach (int x in new[] { -1, 1 }) { var p = new Perna { Quadril = new(qx * x * s, altura + qy * s, z * s), Casa = new(px * x * s, 0, (zs.Length == 3 ? z / 1.04f * pz : Mathf.Sign(z) * pz) * s), Grupo = zs.Length == 3 ? (k % 2 ^ (k / 2 % 2)) : (x * z > 0 ? 0 : 1) }; k++; p.A = No("coxa", default); p.B = No("canela", default); p.A.TopLevel = p.B.TopLevel = true; pernas.Add(p); }
     }
-    float AlturaBase() => E.T switch { K.Hq => 5.2f, K.House => 3, K.Depot => 4, K.Farm => 2.6f, K.Barracks => 5, K.Robotics => 5.5f, K.Factory => 4.6f, K.Airfield => 7, K.Port => 7, K.Lab => 5.5f, K.Refinery => 7, K.ChipFab => 5.5f, K.OilRig => 5, K.Wind => 12, K.Solar => 2, K.Thermal => 9.5f, K.Nuclear => 9, K.Wall => 3, K.Gate => 4, K.Turret => 3.4f, K.AntiAir => 3, K.Laser => 4.6f, K.Radar => 7, K.Firewall => 5.6f, K.Cyber => 8, K.City => 6.5f, K.Carcass => 1, _ => 1.2f };
+    float AlturaBase() => E.T switch { K.Hq => 5.2f, K.House or K.Colony => 3, K.Metropolis => 5.5f, K.Depot => 4, K.Farm => 2.6f, K.Barracks => 5, K.Robotics => 5.5f, K.Factory => 4.6f, K.Airfield => 7, K.Port => 7, K.Lab => 5.5f, K.Refinery => 7, K.ChipFab => 5.5f, K.OilRig => 5, K.Wind => 12, K.Solar => 2, K.Thermal => 9.5f, K.Nuclear => 9, K.Wall => 3, K.Gate => 4, K.Turret => 3.4f, K.AntiAir => 3, K.Laser => 4.6f, K.Radar => 7, K.Firewall => 5.6f, K.Cyber => 8, K.City => 6.5f, K.Carcass => 1, _ => 1.2f };
     void Construcao()
     {
-        tipo = 'p'; Raio = E.D.Size * 1.45f; miolo = new Node3D(); AddChild(miolo); string b = E.T switch { K.OilSpring or K.Carcass => "mina", K.Wall => "", _ => "base" }; if (b != "") corpo = No(b, E.T is K.Hq or K.Factory ? new(0, .24f, 0) : default, miolo); // o pátio fica acima das ondas do chão
+        if (E.T == K.Road) { Estrada(); return; } tipo = 'p'; Raio = E.D.Size * 1.45f; miolo = new Node3D(); AddChild(miolo); string b = E.T switch { K.OilSpring or K.Carcass => "mina", K.Wall or K.Metropolis => "", _ => "base" }; if (E.T == K.Metropolis) Metropole(); if (b != "") corpo = No(b, E.T is K.Hq or K.Factory ? new(0, .24f, 0) : default, miolo); // o pátio fica acima das ondas do chão
         Reator(); AlturaTotal = Alto(E.T, EraVista) is > 0 and var alt ? alt : AlturaBase();
         (string P, Vector3 Q)? g = E.T switch { K.OilRig => ("gira", new(0, 3.4f, 0)), K.Cyber => ("gira", new(0, 6.4f, -.8f)), K.Port => ("gira", new(2.45f, 4.35f, 2.8f)), K.Wind => ("gira", new(0, 9.1f, .55f)), K.Radar => ("gira", new(0, 3.9f, 0)), K.Firewall => ("gira", new(0, 4.8f, -.7f)), K.Gate => ("gira", default), _ => null }; if (g is { } q) gira = No(q.P, q.Q, miolo); if (E.T == K.Robotics) foreach (var r in Bracos) { var n = No("gira", new(r.X, 0, -r.Y), miolo); n.Rotation = new(0, r.A, 0); n.Scale = Vector3.One * r.S; guindaste.Add(n); }
         float ya = E.T switch { K.Turret => 1.95f, K.AntiAir => 1.3f, K.Laser => 3.1f, _ => 0 }; if (ya > 0) { arma = No("arma", new(0, ya, 0), miolo); arma.RotationOrder = EulerOrder.Yxz; }
-        if (E.T is K.Hq) Lampada(new(0, 3, 5), new(1, .75f, .45f), 4, 13); if (E.T == K.City) { Lampada(new(0, 3.5f, 2), new(1, .35f, .2f), 5, 13); Refens(); } if (E.T == K.Carcass) Giro = E.Id * 1.7f; if (!E.Done) Obra();
+        if (E.T is K.Hq) Lampada(new(0, 3, 5), new(1, .75f, .45f), 4, 13); if (E.T == K.City) { Lampada(new(0, 3.5f, 2), new(1, .35f, .2f), 5, 13); if (W.Modo != World.Controle) Refens(); } if (E.T == K.Carcass) Giro = E.Id * 1.7f; if (!E.Done) Obra();
     }
     void Obra()
     {
@@ -335,7 +336,7 @@ public partial class Visao : Node3D
         bool on = E.Done && (E.Owner < 0 || E.D.Energy >= 0 || W.P[E.Owner].Eff >= 60); if (gira != null && E.Done) switch (E.T) { case K.Radar: if (on) gira.RotateY(dt * .8f); break; case K.Cyber: if (on) gira.RotateY(dt * .9f); break; case K.Firewall: if (on) gira.RotateY(dt * 1.6f); break; case K.Wind: gira.RotateZ(-dt * (.6f + W.Wind * .16f)); break; case K.OilRig: gira.Rotation = new(Mathf.Sin(tempo * 1.8f) * .2f * (on ? 1 : 0), 0, 0); break; case K.Gate: { bool perto = W.Units.Exists(u => u.Owner == E.Owner && u.Inside == 0 && Math.Abs(u.X - E.X) + Math.Abs(u.Y - E.Y) < 3500); porta = Mathf.Lerp(porta, perto ? 1 : 0, Mathf.Min(1, dt * 5)); gira.Position = new(0, -porta * 2.8f, 0); break; } }
         if (E.D.IsBuilding) Soprar(on); if (E.Done && on) labuta += dt * (E.Queue.Count > 0 ? 1 : E.T == K.Port ? .3f : 0);
         for (int i = 0; i < guindaste.Count; i++) guindaste[i].Rotation = new(0, Bracos[i].A + Mathf.Sin(labuta * 1.5f + i * 2.1f) * .6f, 0); if (E.T == K.Port && gira != null) gira.Position = new(2.45f, 4.35f, 2.5f + 1.4f * Mathf.Sin(labuta * .7f));
-        if (E.Doom != 0) { float s = 1 - .05f * Mathf.Abs(Mathf.Sin(tempo * 14)); Scale = new(s, s, s); } if (refens != null) refens.Multimesh.VisibleInstanceCount = E.Amount;
+        if (E.Doom != 0) { float s = 1 - .05f * Mathf.Abs(Mathf.Sin(tempo * 14)); Scale = new(s, s, s); } if (refens != null) refens.Multimesh.VisibleInstanceCount = E.Amount; if (E.T == K.City && W.Modo == World.Controle) { luzCidade ??= GetChildren().OfType<OmniLight3D>().First(); int nv = Math.Clamp(E.Amount, 0, 3); luzCidade.LightColor = nv == 0 ? new(.35f, 1, .6f) : new(1, .5f - .14f * nv, .12f); luzCidade.LightEnergy = nv == 0 ? 4 : 5 + 3 * nv + Mathf.Sin(tempo * (2 + 2 * nv)) * nv; luzCidade.OmniRange = 16; }
         if (E.D.IsBuilding && E.Done && E.D.Size > 1) { bool arde = E.Hp < E.D.Hp * .55f; if (arde && fogo == null) fogo = Efeitos.Incendio(this, new(E.D.Size * .4f, AlturaTotal * .4f, -.6f), .6f + E.D.Size * .15f, true); else if (!arde && fogo != null) { fogo.QueueFree(); fogo = null; } }
     }
     void Pernas(float dt, float vel, Vector2 d)

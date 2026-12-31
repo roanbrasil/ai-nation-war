@@ -23,18 +23,19 @@ public partial class Terreno : Node3D
         float fx = x / T - .5f, fz = z / T - .5f; int ix = Mathf.FloorToInt(fx), iz = Mathf.FloorToInt(fz); float a = fx - ix, b = fz - iz; float V(int i, int j) => i < 0 || j < 0 || i >= fw || j >= fh ? 0 : fundo[j * fw + i];
         return Mathf.Lerp(Mathf.Lerp(V(ix, iz), V(ix + 1, iz), a), Mathf.Lerp(V(ix, iz + 1), V(ix + 1, iz + 1), a), b);
     }
+    static bool ilha; // no tabuleiro, tudo em volta é mar
     public static float Altura(float x, float z)
     {
-        float o = Mathf.Max(Mathf.Max(-x, x - W), Mathf.Max(-z, z - H)), h = noise.GetNoise2D(x, z) * .14f; if (o > 0) return h + Mathf.SmoothStep(0, 60, o) * (9 + 16 * noise.GetNoise2D(x * .4f + 90, z * .4f));
+        float o = Mathf.Max(Mathf.Max(-x, x - W), Mathf.Max(-z, z - H)), h = noise.GetNoise2D(x, z) * .14f; if (o > 0 && ilha) return h - 2.6f; if (o > 0) return h + Mathf.SmoothStep(0, 60, o) * (9 + 16 * noise.GetNoise2D(x * .4f + 90, z * .4f));
         float f = Fundo(x, z); return h - 2.6f * Mathf.SmoothStep(.12f, .9f, f);
     }
     public static Vector3 Chao(float x, float z) => new(x, Altura(x, z), z);
 
     public void Montar(World mundo, int planeta, bool leve)
     {
-        w = mundo; this.planeta = planeta; var rng = new RandomNumberGenerator { Seed = 77 }; W = w.Map.W * T; H = w.Map.H * T; fw = w.Map.W; fh = w.Map.H; var c = climas[planeta]; Kit.Vegetacao(c.Folha, c.Folha2);
+        w = mundo; ilha = w.Modo == World.Colonias; this.planeta = planeta; var rng = new RandomNumberGenerator { Seed = 77 }; W = w.Map.W * T; H = w.Map.H * T; fw = w.Map.W; fh = w.Map.H; var c = climas[planeta]; Kit.Vegetacao(c.Folha, c.Folha2);
         fundo = w.Map.Water.Select(b => b ? 1f : 0f).ToArray(); for (int k = 0; k < 2; k++) { var q = (float[])fundo.Clone(); for (int y = 1; y < fh - 1; y++) for (int x = 1; x < fw - 1; x++) { float s = 0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) s += q[(y + j) * fw + x + i]; fundo[y * fw + x] = s / 9; } }
-        Margens(); Pintar(); Malha(c); Natureza(rng); if (!leve && c.Mato > .2f) Capim(rng, c); Equipar(rng); Fora(rng, leve); Luz(c, leve);
+        Margens(); Pintar(); Malha(c); Natureza(rng); if (!leve && c.Mato > .2f) Capim(rng, c); Equipar(rng); if (!ilha) Fora(rng, leve); Luz(c, leve);
     }
     /// R: distância da margem dentro da água; G: proximidade da água em terra.
     void Margens()
@@ -57,17 +58,26 @@ public partial class Terreno : Node3D
             int x = h.Cx, y = h.Oy > fh / 2 ? h.Oy - 1 : h.Oy + 4; var pts = new List<Vector2> { new(x, y) }; int guarda = 0; while (guarda++ < 300 && w.Map.Next(x, y, c.Ox, c.Oy, 4, Layer.Ground, 0, out int nx, out int ny)) { x = nx; y = ny; pts.Add(new(x, y)); }
             for (int k = 0; k < 5; k++) for (int i = 1; i < pts.Count - 1; i++) pts[i] = (pts[i - 1] + pts[i] * 2 + pts[i + 1]) / 4; for (int i = 1; i < pts.Count; i++) for (float t = 0; t < 1; t += .25f) { var p = pts[i - 1].Lerp(pts[i], t); Placa((p.X + .5f) * Q, (p.Y + .5f) * Q, 5, false); } vias.Add(pts);
         }
+        if (w.Modo == World.Controle) foreach (var (ra, rb) in World.Rede) // a rede por onde a IA se espalha
+        {
+            Entity p = w.Cidades[ra], q = w.Cidades[rb]; int x = p.Cx, y = p.Oy + 4; var pts = new List<Vector2> { new(x, y) }; int guarda = 0; while (guarda++ < 400 && w.Map.Next(x, y, q.Ox, q.Oy, 4, Layer.Ground, 0, out int nx, out int ny)) { x = nx; y = ny; pts.Add(new(x, y)); }
+            for (int k = 0; k < 5; k++) for (int i = 1; i < pts.Count - 1; i++) pts[i] = (pts[i - 1] + pts[i] * 2 + pts[i + 1]) / 4; for (int i = 1; i < pts.Count; i++) for (float t = 0; t < 1; t += .25f) { var v = pts[i - 1].Lerp(pts[i], t); Placa((v.X + .5f) * Q, (v.Y + .5f) * Q, 4, false); } vias.Add(pts);
+        }
         foreach (var n in w.Nodes) if (n.T == Core.K.Tree) Blob(f, n.X * Q / 1000f, n.Y * Q / 1000f, 10, .8f); foreach (var n in w.Nodes) if (n.T is not (Core.K.Tree or Core.K.Carcass)) Blob(b, n.X * Q / 1000f, n.Y * Q / 1000f, n.D.Size * 4 + 3, n.T == Core.K.OilSpring ? .9f : .35f); foreach (var h in w.Builds) Blob(b, h.X * Q / 1000f, h.Y * Q / 1000f, 26, .25f);
         var rn = new RandomNumberGenerator { Seed = 9 }; for (int i = 0; i < 60; i++) Blob(b, rn.RandfRange(0, iw), rn.RandfRange(0, ih), rn.RandfRange(4, 12), rn.RandfRange(.2f, .55f));
         var data = new byte[iw * ih * 3]; for (int i = 0; i < iw * ih; i++) { data[i * 3] = (byte)(r[i] * 255); data[i * 3 + 1] = (byte)(f[i] * 255); data[i * 3 + 2] = (byte)(b[i] * 255); } Mask = Image.CreateFromData(iw, ih, false, Image.Format.Rgb8, data);
     }
+    /// No tabuleiro, estradas e colônias ficam nas linhas: ali não nasce enfeite.
+    bool PertoDeLado(int x, int y) { foreach (var (a, b) in w.Lados) { var p = new Vector2(x, y); var q = Geometry2D.GetClosestPointToSegment(p, new(w.Cantos[a].X, w.Cantos[a].Y), new(w.Cantos[b].X, w.Cantos[b].Y)); if (p.DistanceTo(q) < 3) return true; } return false; }
+    /// Vista de longe: a neblina começa depois do tabuleiro.
+    public void Longe() { foreach (var e in GetChildren().OfType<WorldEnvironment>()) { e.Environment.FogDepthBegin = 800; e.Environment.FogDepthEnd = 1700; } }
     readonly List<List<Vector2>> vias = new(); readonly List<(MultiMesh M, int I, int Quadro, Transform3D X)> pecas = new(); bool[] some = [];
     /// Luminárias nas vias e equipamentos pelo mapa. É só enfeite: some quando alguém constrói em cima.
     void Equipar(RandomNumberGenerator g)
     {
         var por = new Dictionary<string, List<(int Q, Transform3D X)>>(); var usado = new HashSet<int>();
         bool Livre(int x, int y, int r) { for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) if (!w.Map.In(x + i, y + j) || !w.Map.Free(x + i, y + j) || w.Map.Water[(y + j) * fw + x + i]) return false; return true; }
-        void Poe(string f, float x, float z, float giro, float s) { int tx = (int)(x / T), ty = (int)(z / T), q = ty * fw + tx; if (!usado.Add(q)) return; string k = $"{f}|{tx / 32}|{ty / 32}"; if (!por.TryGetValue(k, out var l)) por[k] = l = new(); l.Add((q, new(Basis.FromEuler(new(0, giro, 0)).Scaled(Vector3.One * s), Chao(x, z)))); }
+        void Poe(string f, float x, float z, float giro, float s) { int tx = (int)(x / T), ty = (int)(z / T), q = ty * fw + tx; if (!usado.Add(q) || PertoDeLado(tx, ty)) return; string k = $"{f}|{tx / 32}|{ty / 32}"; if (!por.TryGetValue(k, out var l)) por[k] = l = new(); l.Add((q, new(Basis.FromEuler(new(0, giro, 0)).Scaled(Vector3.One * s), Chao(x, z)))); }
         float Pista(float x, float z) => Mask.GetPixel(Mathf.Clamp((int)(x / T * 6), 0, fw * 6 - 1), Mathf.Clamp((int)(z / T * 6), 0, fh * 6 - 1)).R;
         foreach (var v in vias) for (int i = 6, n = 0; i < v.Count - 2; i += 3, n++) foreach (int lado in new[] { -1, 1 })
         {
@@ -91,7 +101,7 @@ public partial class Terreno : Node3D
         var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, ar); var mat = Kit.Shader("terreno");
         foreach (var (p, t) in new[] { ("dirt_a", "terra_a"), ("dirt_n", "terra_n"), ("dirt_h", "terra_h"), ("asf_a", "asfalto_a"), ("asf_n", "asfalto_n"), ("asf_h", "asfalto_h"), ("noise_t", "ruido") }) mat.SetShaderParameter(p, Kit.Tex(t));
         foreach (var (p, x) in new (string, Variant)[] { ("mask", ImageTexture.CreateFromImage(Mask)), ("map_size", new Vector2(W, H)), ("margem", Margem), ("solo", c.Solo), ("mato_a", c.MatoA), ("mato_b", c.MatoB), ("mato", c.Mato), ("praia", c.Praia), ("frio", c.Frio), ("via", c.Via) }) mat.SetShaderParameter(p, x); m.SurfaceSetMaterial(0, mat); AddChild(new MeshInstance3D { Mesh = m });
-        var ag = Kit.Shader("agua"); foreach (var (p, x) in new (string, Variant)[] { ("raso", c.Raso), ("fundo", c.Fundo), ("espuma", c.Espuma), ("brilho", c.Brilho), ("margem", Margem), ("noise_t", Kit.Tex("ruido")), ("map_size", new Vector2(W, H)) }) ag.SetShaderParameter(p, x); AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(W * .5f, H * .5f), Material = ag }, Position = new(W / 2, Nivel, H / 2), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        var ag = Kit.Shader("agua"); foreach (var (p, x) in new (string, Variant)[] { ("raso", c.Raso), ("fundo", c.Fundo), ("espuma", c.Espuma), ("brilho", c.Brilho), ("margem", Margem), ("noise_t", Kit.Tex("ruido")), ("map_size", new Vector2(W, H)) }) ag.SetShaderParameter(p, x); AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = ilha ? new(W * 6, H * 6) : new(W * .5f, H * .5f), Material = ag }, Position = new(W / 2, Nivel, H / 2), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
     // ---------- árvores e minas: desenhadas em lote, apagadas uma a uma ----------

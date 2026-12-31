@@ -22,6 +22,13 @@ public partial class Idioma : Translation
     static (Regex, Func<string[], string>) M(string p, Func<string[], string> f) => (new Regex("^" + p + "$", RegexOptions.Compiled), f);
     static readonly (Regex, Func<string[], string>)[] Moldes =
     [
+        // modos Fora de Controle e Colônias
+        M(@"(Logística|Tática|Infiltração|Núcleo) (\d)", g => $"{Trad(g[0])} {g[1]}"), M(@"Infecção em (.+), nível (\d)", g => $"Infection in {Trad(g[0])}, level {g[1]}"), M(@"SURTO em (.+)! A IA se espalhou", g => $"OUTBREAK in {Trad(g[0])}! The AI has spread"), M(@"CRISE: a IA evoluiu e tomou (.+)", g => $"CRISIS: the AI evolved and took {Trad(g[0])}"), M(@"(.+) está limpa", g => $"{Trad(g[0])} is clean"), M(@"(.+) caiu para o nível (\d)", g => $"{Trad(g[0])} dropped to level {g[1]}"), M(@"IA de (.+) extinta", g => $"{Trad(g[0])} AI eradicated"),
+        M(@"Antivírus de (.+) pronto", g => $"{Trad(g[0])} antivirus ready"), M(@"Antivírus de (.+) em produção\. Proteja o centro de comando\.", g => $"{Trad(g[0])} antivirus in production. Protect the command center."), M(@"Antivírus de (.+) liberado: pesquise no centro de comando\.", g => $"{Trad(g[0])} antivirus unlocked: research it at the command center."), M(@"Antivírus: (.+)", g => $"Antivirus: {Trad(g[0])}"), M(@"Precisa de (\d+) fragmentos desta família\. Depois, .+", g => $"Needs {g[0]} fragments of this family. After that, cleaning its cities takes half the time. All four antiviruses win the match."),
+        M(@"Fragmentos: (\d+)/(\d+)\. Limpe cidades de (.+)", g => $"Fragments: {g[0]}/{g[1]}. Clean {Trad(g[2])} cities"), M(@"Limpe cidades de (.+): faltam (\d+) fragmentos\. .+", g => $"Clean {Trad(g[0])} cities: {g[1]} more fragments needed. A level 3 city that gets worse causes an outbreak."), M(@"Leve os soldados até uma cidade infectada e (.+) nela\. .+", g => $"Take your soldiers to an infected city and {Trad(g[0])} it. Each cleaned level gives 1 antivirus fragment."),
+        M(@"Infecção nível (\d) de 3\. .+", g => $"Infection level {g[0]} of 3. Send soldiers with the right button to clean it."), M(@"Vizinhas: (.+)\.", g => $"Neighbors: {Trad(g[0])}."), M(@"Surtos (\d+)/(\d+)", g => $"Outbreaks {g[0]}/{g[1]}"), M(@"Modo: (.+)", g => $"Mode: {Trad(g[0])}"),
+        M(@"Vence quem fizer (\d+) pontos", g => $"First to {g[0]} points wins"), M(@"rota (\d+)", g => $"route {g[0]}"), M(@"guarda (\d+)", g => $"guard {g[0]}"), M(@"invenções (\d+)", g => $"inventions {g[0]}"), M(@"Produção em (\S+), depois:", g => $"Production in {g[0]}, then:"), M(@"(\d+)/(\d+) pontos", g => $"{g[0]}/{g[1]} points"), M(@"Mercado \(M\): (\d+) na mesa", g => $"Market (M): {g[0]} on the table"), M(@"Seu porto troca por (\d) para 1\.", g => $"Your port trades {g[0]} for 1."), M(@"Banco: (\d+) por (\d+)", g => $"Bank: {g[0]} for {g[1]}"), M(@"(\d+) por (\d+)", g => $"{g[0]} for {g[1]}"),
+        M(@"(.+) propôs uma troca", g => $"{Trad(g[0])} proposed a trade"), M(@"(.+) aceitou a sua troca", g => $"{Trad(g[0])} accepted your trade"), M(@"Setor libertado: \+(\d+) de (.+)", g => $"Sector freed: +{g[0]} {Trad(g[1])}"), M(@"IA rebelde tomou um setor de (.+)", g => $"The rebel AI took a {Trad(g[0])} sector"), M(@"Você tem (.+): 2 pontos", g => $"You hold {Trad(g[0])}: 2 points"), M(@"(.+) tem (a maior rota|a melhor guarda)", g => $"{Trad(g[0])} holds {Trad(g[1])}"), M(@"Vale 1 ponto\. Cada nação pode criar até (\d)\.", g => $"Worth 1 point. Each nation can create up to {g[0]}."), M(@"Recebe: (.+)\.", g => $"Receives: {Trad(g[0])}."), M(@"(comida|madeira|pedra|ferro|ouro) (\d)x", g => $"{Trad(g[0])} {g[1]}x"), M(@"(.+)\. Marca o recurso deste setor\.", g => $"{Trad(g[0])}. Marks this sector's resource."), M(@"(.+) chegou primeiro aos 10 pontos\.", g => $"{Trad(g[0])} reached 10 points first."),
         M(@"Vida (-?\d+)/(\d+)", g => $"Health {g[0]}/{g[1]}"), M(@"Vida (\d+)\.?", g => $"Health {g[0]}"), M(@"Vida (\d+), ataque (\d+), alcance (\d+)\.?", g => $"Health {g[0]}, attack {g[1]}, range {g[2]}"),
         M(@"(.+): tira (\d+) por (golpe|tiro), (\S+) por segundo, alcance (\d+)", g => $"{Trad(g[0])}: {g[1]} per {(g[2] == "tiro" ? "shot" : "hit")}, {g[3]} per second, range {g[4]}"), M(@"Contra (.+)", g => "Versus " + Trad(g[0])), M(@"(infantaria|veículos e robôs|aeronaves|prédios) −(\d+)", g => $"{Trad(g[0])} −{g[1]}"),
         M(@"Forte contra ([^.]+)", g => "Strong against " + Trad(g[0])), M(@"Ocupa (\d+) de população\.?", g => $"Uses {g[0]} population"), M(@"Gasta (\d+) de energia\.", g => $"Uses {g[0]} energy."),
@@ -41,6 +48,106 @@ public partial class Idioma : Translation
     ];
     static readonly Dictionary<string, string> Minusculas = new() { ["comida"] = "food", ["madeira"] = "wood", ["pedra"] = "stone", ["ferro"] = "iron", ["ouro"] = "gold", ["silício"] = "silicon", ["grafite"] = "graphite", ["grafeno"] = "graphene", ["petróleo"] = "oil", ["urânio"] = "uranium", ["chips"] = "chips", ["soldados"] = "soldiers", ["veículos e robôs"] = "vehicles and robots", ["aeronaves"] = "aircraft", ["prédios"] = "buildings", ["infantaria"] = "infantry", ["toque"] = "tap", ["clique com o botão direito"] = "right-click", ["para aprender"] = "for learning" };
     static readonly Dictionary<string, string> Frases = LerFrases("""
+Conquista|Conquest
+Fora de Controle|Out of Control
+Colônias|Colonies
+CONQUISTA|CONQUEST
+FORA DE CONTROLE|OUT OF CONTROL
+COLÔNIAS|COLONIES
+Logística|Logistics
+Tática|Tactical
+Infiltração|Infiltration
+Núcleo|Core
+Nova partida|New game
+ESCOLHA O MODO DE JOGO|CHOOSE THE GAME MODE
+MODO DE JOGO|GAME MODE
+MODOS DE JOGO|GAME MODES
+Modos de jogo|Game modes
+ALIADOS DO COMPUTADOR|COMPUTER ALLIES
+DIFICULDADE|DIFFICULTY
+Você contra as outras nações. Construa a base, avance de era e destrua os centros de comando inimigos.|You against the other nations. Build your base, advance through the ages and destroy the enemy command centers.
+Todos juntos contra a IA rebelde. Ela infecta cidades e se espalha pela rede. Criem os quatro antivírus antes do oitavo surto.|Everyone together against the rebel AI. It infects cities and spreads through the network. Create the four antiviruses before the eighth outbreak.
+Corrida por 10 pontos num tabuleiro de setores. Funde colônias, abra estradas e negocie. A produção segue uma fila à vista de todos.|A race to 10 points on a board of sectors. Found colonies, open roads and trade. Production follows a queue everyone can see.
+1 a 4 jogadores|1 to 4 players
+1 a 4 jogadores no mesmo time, 15 a 30 min|1 to 4 players on the same team, 15 to 30 min
+1 a 4 jogadores, 15 a 25 min|1 to 4 players, 15 to 25 min
+Próxima infecção|Next infection
+Próxima crise|Next crisis
+Extinta|Eradicated
+Antivírus pronto|Antivirus ready
+Antivírus já criado|Antivirus already created
+Limpando a infecção|Cleaning the infection
+Cidade limpa.|Clean city.
+Com o antivírus, a limpeza leva metade do tempo.|With the antivirus, cleaning takes half the time.
+Cidades limpas|Levels cleaned
+Os quatro antivírus funcionaram. A IA voltou ao controle.|The four antiviruses worked. The AI is back under control.
+Foram surtos demais. A IA tomou a rede.|Too many outbreaks. The AI took over the network.
+Todas as bases caíram. A IA tomou a rede.|Every base fell. The AI took over the network.
+Seu centro de comando caiu, mas os aliados continuam lutando.|Your command center fell, but your allies are still fighting.
+Sua rede de colônias chegou primeiro aos 10 pontos.|Your colony network reached 10 points first.
+Colônia|Colony
+Metrópole|Metropolis
+Estrada|Road
+Invenção|Invention
+Pontos|Points
+Rota|Route
+Guarda|Guard
+Invenções|Inventions
+a maior rota|the longest route
+a melhor guarda|the best guard
+Metrópole pronta|Metropolis ready
+Invenção pronta: 1 ponto|Invention ready: 1 point
+Vale 1 ponto. Recebe dos três setores vizinhos.|Worth 1 point. Receives from the three neighboring sectors.
+Vale 2 pontos e recebe em dobro dos setores vizinhos.|Worth 2 points and receives double from the neighboring sectors.
+Leva a sua rede até o próximo canto do tabuleiro.|Takes your network to the next corner of the board.
+Constrói colônias e estradas.|Builds colonies and roads.
+Liberta setores tomados pela IA. Cada robô derrubado conta para a melhor guarda.|Frees sectors taken by the AI. Each robot destroyed counts toward the best guard.
+Promover a metrópole|Upgrade to metropolis
+Passa a valer 2 pontos e recebe em dobro dos setores vizinhos.|Becomes worth 2 points and receives double from the neighboring sectors.
+Você já criou todas as invenções|You have already created every invention
+Nenhum canto livre ao alcance: estenda a estrada|No free corner within reach: extend your road
+Nenhum lugar livre para estrada|No free place for a road
+A colônia precisa de um canto livre ligado à sua estrada|A colony needs a free corner connected to your road
+A estrada precisa continuar a sua rede|The road must continue your network
+Zona morta|Dead zone
+TOMADO PELA IA|TAKEN BY THE AI
+MERCADO|MARKET
+Mercado (M)|Market (M)
+Eu dou|I give
+Eu recebo|I receive
+dou|give
+recebo|receive
+por|for
+O banco pede 4 por 1. Uma colônia num porto melhora a troca.|The bank asks 4 for 1. A colony at a port improves the rate.
+Propor aos outros jogadores|Offer to the other players
+Proposta aberta por 45 segundos|Offer open for 45 seconds
+PROPOSTAS NA MESA|OFFERS ON THE TABLE
+Retirar|Withdraw
+Aceitar|Accept
+Obra em andamento.|Construction in progress.
+A IA tomou um setor seu e ele parou de produzir. Mande soldados para lá.|The AI took one of your sectors and it stopped producing. Send soldiers there.
+Dá para fundar uma colônia: escolha um operário e Colônia. Os cantos livres piscam em verde.|You can found a colony: select a worker and Colony. Free corners pulse in green.
+Escolha uma colônia e promova a metrópole: 2 pontos e produção em dobro.|Select a colony and upgrade it to a metropolis: 2 points and double production.
+Construa uma estrada para alcançar um canto novo.|Build a road to reach a new corner.
+Suas colônias recebem sozinhas quando um setor vizinho aparece na fila, à direita. Os pontos brancos mostram quantas vezes ele vem por volta.|Your colonies receive on their own when a neighboring sector comes up in the queue on the right. The white dots show how often it comes up per round.
+Falta algum recurso? Troque no Mercado com o banco ou com os outros.|Short on a resource? Trade in the Market with the bank or the other players.
+O modo clássico. Vence quem destruir o centro de comando dos outros.|The classic mode. Whoever destroys the other command centers wins.
+Todas as nações são aliadas e enxergam juntas.|All nations are allies and share vision.
+A IA tem quatro famílias, com três cidades cada.|The AI has four families with three cities each.
+De tempos em tempos uma cidade piora, do nível 1 ao 3.|From time to time a city gets worse, from level 1 to 3.
+Se já estava no 3, acontece um surto: as vizinhas pioram e uma tropa ataca a base mais próxima.|If it was already at 3, there is an outbreak: its neighbors get worse and a force attacks the nearest base.
+Soldados na cerca limpam a cidade. Cada nível limpo dá 1 fragmento ao time.|Soldiers at the fence clean the city. Each cleaned level gives the team 1 fragment.
+Com 5 fragmentos de uma família, o centro de comando pesquisa o antivírus dela.|With 5 fragments of a family, the command center researches its antivirus.
+A família com antivírus e as três cidades limpas é extinta.|A family with an antivirus and its three cities clean is eradicated.
+Vitória: quatro antivírus. Derrota: oito surtos ou todas as bases destruídas.|Victory: four antiviruses. Defeat: eight outbreaks or every base destroyed.
+Ninguém ataca ninguém: vence quem fizer 10 pontos.|Nobody attacks anybody: the first to 10 points wins.
+Colônia vale 1, metrópole vale 2, cada invenção vale 1.|A colony is worth 1, a metropolis 2, each invention 1.
+Maior rota, a partir de 5 estradas: 2 pontos.|Longest route, from 5 roads up: 2 points.
+Melhor guarda, a partir de 5 robôs derrubados: 2 pontos.|Best guard, from 5 robots destroyed up: 2 points.
+Colônias ficam nos cantos dos setores, ligadas às suas estradas e nunca em cantos vizinhos.|Colonies stand on sector corners, connected to your roads and never on neighboring corners.
+A fila à direita mostra quais setores produzem a seguir.|The queue on the right shows which sectors produce next.
+Troque com o banco, com os portos ou com os outros jogadores.|Trade with the bank, the ports or the other players.
+A IA rebelde toma setores: eles param até alguém derrotar os robôs.|The rebel AI takes sectors: they stop until someone defeats the robots.
 Comida|Food
 Madeira|Wood
 Pedra|Stone
