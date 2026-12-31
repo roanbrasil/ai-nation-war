@@ -58,3 +58,7 @@ Early and unbalanced. Rules are covered by automated tests, but nobody outside t
 If the game or the tutorial helped you, you can buy me a coffee:
 
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/Wq1IotiaAD)
+
+## License
+
+The source code is available under the [MIT License](LICENSE). The license does not cover the game models, images and sounds.
