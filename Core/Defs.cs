@@ -13,7 +13,7 @@ namespace Cinzas.Core
         Colony, Metropolis, Road
     }
     /// Pesquisas entram na mesma fila das unidades, com código a partir de 100.
-    public static class Tech { public const int Era = 100, Weapon = 101, Armor = 102, Gather = 103, Key = 104, Cura = 110, Metropole = 120, Invencao = 121; public static readonly string[] Names = { "Avançar de era", "Armas melhores", "Blindagem melhor", "Coleta mais rápida", "Chave de invasão" }; }
+    public static class Tech { public const int Era = 100, Weapon = 101, Armor = 102, Gather = 103, Key = 104, Cura = 110, Metropole = 120, Invencao = 121, Lote = 130; public static readonly string[] Names = { "Avançar de era", "Armas melhores", "Blindagem melhor", "Coleta mais rápida", "Chave de invasão" }; }
 
     public sealed class Def
     {
@@ -64,8 +64,8 @@ namespace Cinzas.Core
         /// Por era do dono: quanto a construção resiste a mais e quanto a tropa bate mais forte em construções, em %.
         public static readonly int[] EraWall = { 0, 15, 30, 45 }, EraSiege = { 0, 15, 30, 45 };
         /// Antivírus, metrópole e invenção: pesquisas que só existem nos outros modos de jogo.
-        public static int[] ModoCost(int q) => q == Tech.Metropole ? C(food: 40, iron: 60) : q == Tech.Invencao ? C(food: 40, iron: 40, gold: 40) : C(food: 200, iron: 120, gold: 100);
-        public static int TechTime(int q) => q == Tech.Metropole ? 200 : q == Tech.Invencao ? 250 : q >= Tech.Cura ? 600 : 400;
+        public static int[] ModoCost(int q) => Receita.De(q) is { } r ? r.Custo : q == Tech.Metropole ? C(food: 40, iron: 60) : q == Tech.Invencao ? C(food: 40, iron: 40, gold: 40) : C(food: 200, iron: 120, gold: 100);
+        public static int TechTime(int q) => Receita.De(q) is { } r ? r.Tempo : q == Tech.Metropole ? 200 : q == Tech.Invencao ? 250 : q >= Tech.Cura ? 600 : 400;
         public static int[] TechCost(int tech, int level) => tech == Tech.Key ? C(gold: 150, graphene: 40, uranium: 15, chips: 40) : tech == Tech.Gather ? C(wood: 120 * (level + 1), gold: 90 * (level + 1)) : C(iron: 150 * (level + 1), gold: 110 * (level + 1), silicon: 70 * (level + 1));
         public static int[] C(int food = 0, int wood = 0, int stone = 0, int iron = 0, int gold = 0, int silicon = 0, int graphite = 0, int graphene = 0, int oil = 0, int uranium = 0, int chips = 0) => new[] { food, wood, stone, iron, gold, silicon, graphite, graphene, oil, uranium, chips };
 

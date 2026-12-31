@@ -159,6 +159,21 @@ Six variations were tested, and none was adopted:
 
 To follow one match step by step, run `dotnet run -c Release --project Sim -- parou 315`.
 
+## Building the installers
+
+Install the Godot 4.8 .NET export templates in `~/.local/share/godot/export_templates/4.8.stable.mono` and NSIS (`makensis`), then:
+
+```bash
+./empacotar.sh linux windows servidor     # exports to pacotes/
+instalador/gerar.sh 0.3.0                 # installers and SHA256SUMS.txt in pacotes/release/
+```
+
+If NSIS is not on your PATH, set `MAKENSIS` and `NSISDIR`. Compressing the Windows installer takes a few minutes. The version also appears in `Game/export_presets.cfg`.
+
+## Batch orders
+
+`Core/Receitas.cs` lists what each building can make to order. The position in the list is the network order number, so add new entries only at the end. A building pauses its automatic production while it works on a batch. The computer opponent does not use batches yet, and their prices have not been balanced against human play.
+
 ## Game modes
 
 `World.Modo` selects the rules: 0 Conquest, 1 Out of Control (`Core/Controle.cs`), 2 Colonies (`Core/Colonias.cs`, computer player in `Core/BotColono.cs`). Panels, market and help are in `Game/src/Modos.cs`; menu icons come from `Art/icones_modos.py`.

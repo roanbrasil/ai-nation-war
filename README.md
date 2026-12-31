@@ -4,7 +4,22 @@ A 3D real-time strategy game built with AI, in the spirit of Age of Empires: sta
 
 ![Base in four eras](docs/eras.jpg)
 
-## Run the game
+## Download and play
+
+Get the files from the [latest release](https://github.com/roanbrasil/ai-nation-war/releases/latest). You need a 64-bit PC with a Vulkan-capable graphics card. Nothing else has to be installed.
+
+| System | File | How to install |
+|---|---|---|
+| Windows | `windows-x64-setup.exe` | Run it. It installs for your user and adds shortcuts |
+| Windows, no installer | `windows-x64-portable.zip` | Extract everything, then open `AINationWAR.exe` |
+| Ubuntu, Debian | `linux-x64.deb` | `sudo apt install ./AINationWAR-*-linux-x64.deb` |
+| Other Linux | `linux-x64.tar.gz` | Extract, then run `./instalar.sh` (no sudo) |
+
+The Windows files are not signed, so Windows may show a SmartScreen warning. They have not been tested on a real Windows PC yet; please [open an issue](https://github.com/roanbrasil/ai-nation-war/issues) if something fails.
+
+The `server` files are only for hosting online matches on a separate machine.
+
+## Run from source
 
 You need [Godot 4.8 (.NET build)](https://godotengine.org/download), the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a Vulkan-capable GPU. The commands below are for Linux.
 
@@ -32,6 +47,12 @@ Choose **New game** in the menu, or create a room under **Play online** (up to 4
 ![Colonies: the whole board](docs/mode-colonies.jpg)
 
 Colonies uses no dice. Production follows a shuffled queue that every player can see.
+
+## Finding tanks, helicopters and robots
+
+Every match starts in the Age of Survival, on foot. Advance the age at the command center (the star button), then build the vehicle factory, the robotics center and, one age later, the air base. Press **U** during a match to see every unit, its age and the building that makes it.
+
+Some buildings also take orders: select the chip factory, graphene refinery, oil rig, farm or depot and choose a batch to make.
 
 ## Start with the mini game
 

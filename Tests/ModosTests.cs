@@ -6,6 +6,15 @@ public class ModosTests
     static void Roda(World w, int n, params Command[] c) { w.Step(c); for (int i = 1; i < n; i++) w.Step([]); }
     static void SemRebeldes(World w) { foreach (var u in w.Units.Where(u => u.Owner == w.Rebel).ToList()) { u.X = u.Y = 1500; u.HomeX = u.HomeY = 1; u.Order = Order.Idle; } }
 
+    // ---------- fabricação sob encomenda ----------
+    static World Oficina(out Entity b, K k) { var w = MapGen.Create(3, [0, 1], 0); w.P[0].Era = 1; b = w.Add(0, k, 40, 40); for (int i = 0; i < 11; i++) w.P[0].Res[i] = 0; return w; }
+    [Fact] public void Cada_receita_cobra_e_entrega()
+    {
+        for (int i = 0; i < Receita.Todas.Length; i++) { var r = Receita.Todas[i]; var w = Oficina(out var b, r.Onde); w.Add(0, K.Nuclear, 50, 40); for (int j = 0; j < 11; j++) w.P[0].Res[j] = r.Custo[j]; Roda(w, 2, new Command(0, Cmd.Train, b.Id, Tech.Lote + i)); Assert.Single(b.Queue); for (int j = 0; j < 11; j++) if (r.Custo[j] > 0) Assert.Equal(0, w.P[0].Res[j]); for (int t = 0; t < 1200 && b.Queue.Count > 0; t++) w.Step([]); Assert.Empty(b.Queue); Assert.InRange(w.P[0].Res[(int)r.Sai], r.Qtd, r.Qtd + 5); }
+    }
+    [Fact] public void Receita_so_no_predio_certo_e_com_recurso() { var w = Oficina(out var b, K.ChipFab); Roda(w, 2, new Command(0, Cmd.Train, b.Id, Tech.Lote)); Assert.Empty(b.Queue); for (int j = 0; j < 11; j++) w.P[0].Res[j] = 200; Roda(w, 2, new Command(0, Cmd.Train, b.Id, Tech.Lote + 2), new Command(0, Cmd.Train, b.Id, Tech.Lote + 99)); Assert.Empty(b.Queue); }
+    [Fact] public void Cancelar_receita_devolve() { var w = Oficina(out var b, K.ChipFab); w.P[0].Res[(int)Res.Silicon] = 60; w.P[0].Res[(int)Res.Gold] = 30; Roda(w, 2, new Command(0, Cmd.Train, b.Id, Tech.Lote), new Command(0, Cmd.Train, b.Id, Tech.Lote)); Assert.Equal(2, b.Queue.Count); Roda(w, 1, new Command(0, Cmd.Cancel, b.Id, 1)); Roda(w, 1, new Command(0, Cmd.Cancel, b.Id, 0)); Assert.Empty(b.Queue); Assert.Equal(30, w.P[0].Res[(int)Res.Gold]); }
+
     // ---------- Fora de Controle ----------
     [Fact] public void Controle_tem_doze_cidades_ligadas() { var w = Controle(); Assert.Equal(12, w.Cidades.Count); Assert.Equal(12, World.Rede.Length); Assert.Equal(12, World.Rede.SelectMany(r => new[] { r.A, r.B }).Distinct().Count()); Assert.Equal(4, w.Cidades.Count(c => c.Amount > 0)); }
     [Fact] public void Aliados_nao_se_atacam_e_dividem_a_visao()

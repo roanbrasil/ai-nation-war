@@ -1,0 +1,4 @@
+<Project>
+  <!-- pacotes para distribuir saem sem arquivos de depuração -->
+  <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease' Or '$(Configuration)' == 'Release'"><DebugType>none</DebugType></PropertyGroup>
+</Project>

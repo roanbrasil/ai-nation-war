@@ -22,6 +22,8 @@ public partial class Idioma : Translation
     static (Regex, Func<string[], string>) M(string p, Func<string[], string> f) => (new Regex("^" + p + "$", RegexOptions.Compiled), f);
     static readonly (Regex, Func<string[], string>)[] Moldes =
     [
+        M(@"Leva (\d+) segundos\.", g => $"Takes {g[0]} seconds."), M(@"(.+): pronto", g => $"{Trad(g[0])}: ready"),
+        M(@"Faz: (.+)\.", g => $"Makes: {Trad(g[0])}."),
         // modos Fora de Controle e Colônias
         M(@"(Logística|Tática|Infiltração|Núcleo) (\d)", g => $"{Trad(g[0])} {g[1]}"), M(@"Infecção em (.+), nível (\d)", g => $"Infection in {Trad(g[0])}, level {g[1]}"), M(@"SURTO em (.+)! A IA se espalhou", g => $"OUTBREAK in {Trad(g[0])}! The AI has spread"), M(@"CRISE: a IA evoluiu e tomou (.+)", g => $"CRISIS: the AI evolved and took {Trad(g[0])}"), M(@"(.+) está limpa", g => $"{Trad(g[0])} is clean"), M(@"(.+) caiu para o nível (\d)", g => $"{Trad(g[0])} dropped to level {g[1]}"), M(@"IA de (.+) extinta", g => $"{Trad(g[0])} AI eradicated"),
         M(@"Antivírus de (.+) pronto", g => $"{Trad(g[0])} antivirus ready"), M(@"Antivírus de (.+) em produção\. Proteja o centro de comando\.", g => $"{Trad(g[0])} antivirus in production. Protect the command center."), M(@"Antivírus de (.+) liberado: pesquise no centro de comando\.", g => $"{Trad(g[0])} antivirus unlocked: research it at the command center."), M(@"Antivírus: (.+)", g => $"Antivirus: {Trad(g[0])}"), M(@"Precisa de (\d+) fragmentos desta família\. Depois, .+", g => $"Needs {g[0]} fragments of this family. After that, cleaning its cities takes half the time. All four antiviruses win the match."),
@@ -48,6 +50,31 @@ public partial class Idioma : Translation
     ];
     static readonly Dictionary<string, string> Minusculas = new() { ["comida"] = "food", ["madeira"] = "wood", ["pedra"] = "stone", ["ferro"] = "iron", ["ouro"] = "gold", ["silício"] = "silicon", ["grafite"] = "graphite", ["grafeno"] = "graphene", ["petróleo"] = "oil", ["urânio"] = "uranium", ["chips"] = "chips", ["soldados"] = "soldiers", ["veículos e robôs"] = "vehicles and robots", ["aeronaves"] = "aircraft", ["prédios"] = "buildings", ["infantaria"] = "infantry", ["toque"] = "tap", ["clique com o botão direito"] = "right-click", ["para aprender"] = "for learning" };
     static readonly Dictionary<string, string> Frases = LerFrases("""
+UNIDADES|UNITS
+Lote de chips|Chip batch
+Chips de sucata|Scrap chips
+Lote de grafeno|Graphene batch
+Grafeno de carvão|Charcoal graphene
+Perfuração funda|Deep drilling
+Colheita com adubo|Fertilized harvest
+Fundir ferro|Smelt iron
+Vender madeira|Sell wood
+Rende mais e sai mais rápido que a produção automática.|Yields more and finishes faster than automatic production.
+Para quando falta silício.|For when silicon runs short.
+Para quando falta grafite.|For when graphite runs short.
+Um jato de petróleo de uma vez.|A burst of oil all at once.
+Comida extra. Os operários continuam colhendo.|Extra food. Workers keep harvesting.
+Troca madeira e pedra por ferro.|Turns wood and stone into iron.
+Troca madeira por ouro.|Turns wood into gold.
+Fila cheia|Queue is full
+Armazém cheio: construa outro ou gaste|Storage is full: build another one or spend
+Unidades|Units
+Unidades (U)|Units (U)
+Verde: pode treinar agora. Branco: falta o prédio. Apagado: falta avançar de era no centro de comando.|Green: you can train it now. White: the building is missing. Dimmed: advance the age at the command center first.
+Avance de era no centro de comando para liberar as próximas.|Advance the age at the command center to unlock the next ones.
+Construa a fábrica de veículos (menu Exército) e faça tanques.|Build the vehicle factory (Army menu) and make tanks.
+Construa a refinaria: ela faz o grafeno dos helicópteros e dos robôs pesados.|Build the refinery: it makes the graphene for helicopters and heavy robots.
+Construa a base aérea (menu Exército) e faça helicópteros, caças e drones.|Build the air base (Army menu) and make helicopters, fighters and drones.
 Conquista|Conquest
 Fora de Controle|Out of Control
 Colônias|Colonies

@@ -78,7 +78,7 @@ public partial class Hud
     void Mercado() { mercado.Visible = !mercado.Visible; sigMesa = ""; }
     void ModoNovo()
     {
-        var w = J.W; modo = w.Modo; painelModo.Visible = modo != World.Conquista; mercado.Visible = false; bMercado.Visible = Colono; quadro.CustomMinimumSize = new(262, Coop ? 250 : 92 + 32 * w.Rebel); painelModo.ResetSize(); sigMesa = ""; livresEm = -1; var bens = World.Bens.Select(r => (int)r).ToHashSet();
+        var w = J.W; modo = w.Modo; painelModo.Visible = modo != World.Conquista; mercado.Visible = false; bMercado.Visible = Colono; bUnidades.Visible = !Colono; quadro.CustomMinimumSize = new(262, Coop ? 250 : 92 + 32 * w.Rebel); painelModo.ResetSize(); sigMesa = ""; livresEm = -1; var bens = World.Bens.Select(r => (int)r).ToHashSet();
         for (int i = 0; i < 11; i++) ((Control)rec[i].GetParent()).Visible = !Colono || bens.Contains(i); ((Control)rec[0].GetParent().GetParent().GetParent()).ResetSize(); ((Control)energia.GetParent()).Visible = !Colono;
     }
     /// Chamado quando o mundo é montado.
@@ -170,7 +170,7 @@ public partial class Hud
         return q == Tech.Invencao && w.Invencoes[J.Eu] >= World.MaxInvencoes ? "Você já criou todas as invenções" : null;
     }
     void Antivirus(Action<int, string, string, string> P) { for (int f = 0; f < World.Familias; f++) if (!J.W.Cura[f]) P(Tech.Cura + f, $"cura{f}", $"Antivírus: {World.NomesFamilia[f]}", $"Precisa de {World.FragmentosDaCura} fragmentos desta família. Depois, limpar as cidades dela leva metade do tempo. Os quatro antivírus vencem a partida."); }
-    static string IcoFila(int q) => q >= Tech.Cura && q < Tech.Metropole ? $"cura{q - Tech.Cura}" : q == Tech.Metropole ? "bastiao_e1" : q == Tech.Invencao ? "invencao" : new[] { "era", "arma", "escudo", "coleta", "chave" }[q - 100];
+    static string IcoFila(int q) => Receita.De(q) is { } rc ? rc.Ico : q >= Tech.Cura && q < Tech.Metropole ? $"cura{q - Tech.Cura}" : q == Tech.Metropole ? "bastiao_e1" : q == Tech.Invencao ? "invencao" : new[] { "era", "arma", "escudo", "coleta", "chave" }[q - 100];
     string TextoCidade(Entity e) { int i = J.W.Cidades.IndexOf(e); if (i < 0) return ""; int f = World.FamiliaDe(i); return (e.Amount == 0 ? "Cidade limpa." : $"Infecção nível {e.Amount} de 3. Mande soldados com o botão direito para limpar.") + $"\nVizinhas: {string.Join(", ", World.Rede.Where(r => r.A == i || r.B == i).Select(r => World.NomeCidade(r.A == i ? r.B : r.A)))}." + (J.W.Cura[f] ? "\nCom o antivírus, a limpeza leva metade do tempo." : ""); }
     string TextoColonia(Entity b) { var w = J.W; int c = w.CantoDe(b); return c < 0 ? "" : "\nRecebe: " + string.Join(", ", w.Vizinhos(c).Where(s => !w.Setores[s].Morto).Select(s => $"{Defs.ResNames[(int)w.Setores[s].R].ToLower()} {w.Setores[s].Riqueza}x")) + "."; }
     public bool Alarme(string t) => t.StartsWith("Infecção") || t.StartsWith("SURTO") || t.StartsWith("CRISE") || t.StartsWith("IA rebelde");

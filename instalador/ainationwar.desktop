@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=AI Nation WAR
+Comment=Real-time strategy game
+Comment[pt_BR]=Jogo de estratégia em tempo real
+Exec="@PASTA@/AINationWAR.x86_64"
+Path=@PASTA@
+Icon=@PASTA@/icone.png
+Categories=Game;StrategyGame;
+Terminal=false

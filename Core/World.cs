@@ -94,7 +94,7 @@ namespace Cinzas.Core
                 var p = P[b.Owner]; foreach (int q in b.Queue) if (q < 100) p.Pop += Defs.Of((K)q).Pop; if (!b.Done) continue; p.Cap += b.D.Pop; p.Store += b.D.Store; int e = b.D.Energy;
                 if (b.T == K.Wind) e = Wind * Planet.Wind / 100; if (b.T == K.Solar) e = e * Planet.Solar / 100; if (b.T == K.Thermal) { if (Tick % 40 == 0) b.Amount = p.Res[(int)Res.Oil] > 0 ? 1 : 0; if (b.Amount == 0) e = 0; else if (Tick % 40 == 0) p.Res[(int)Res.Oil]--; } if (b.T == K.Nuclear) { if (Tick % 100 == 0) b.Amount = p.Res[(int)Res.Uranium] > 0 ? 1 : 0; if (b.Amount == 0) e = 0; else if (Tick % 100 == 0) p.Res[(int)Res.Uranium]--; }
                 if (e > 0) p.Made += e * p.N.Energy / 100; else p.Used -= e;
-                if (b.T == K.OilRig && Tick % 20 == 0) p.Add(Res.Oil, Math.Max(1, (b.Progress += p.N.Oil * Planet.Oil / 100 * p.Eff / 100) / 100)); if (b.T == K.OilRig) b.Progress %= 100;
+                if (b.Queue.Count > 0) continue; if (b.T == K.OilRig && Tick % 20 == 0) p.Add(Res.Oil, Math.Max(1, (b.Progress += p.N.Oil * Planet.Oil / 100 * p.Eff / 100) / 100)); if (b.T == K.OilRig) b.Progress %= 100;
                 if (b.T == K.ChipFab && p.Res[(int)Res.Silicon] >= 2 && p.Res[(int)Res.Chips] < p.Store && (b.Progress += p.Eff) >= 200) { b.Progress = 0; p.Res[(int)Res.Silicon] -= 2; p.Add(Res.Chips, 1); }
                 if (b.T == K.Refinery && p.Res[(int)Res.Graphite] >= 2 && p.Res[(int)Res.Graphene] < p.Store && (b.Progress += p.Eff) >= 200) { b.Progress = 0; p.Res[(int)Res.Graphite] -= 2; p.Add(Res.Graphene, 1); }
             }
@@ -157,7 +157,7 @@ namespace Cinzas.Core
                 else if (c.Type == Cmd.Cancel) { if (c.A < e.Queue.Count) { p.Pay(p.ItemCost(e.Queue[c.A]), 1); e.Queue.RemoveAt(c.A); if (c.A == 0) e.Progress = 0; } }
                 else if (c.Type == Cmd.Train && Offers(e, c.A) && e.Queue.Count < 8)
                 {
-                    if (c.A < 100 && (p.Pop + Defs.Of((K)c.A).Pop > p.Cap || Defs.Of((K)c.A).Max is var mx && mx > 0 && Count(c.Side, (K)c.A) >= mx)) return; if (c.A >= 100) foreach (var b in Builds) if (b.Owner == c.Side && b.Queue.Contains(c.A)) return;
+                    if (c.A < 100 && (p.Pop + Defs.Of((K)c.A).Pop > p.Cap || Defs.Of((K)c.A).Max is var mx && mx > 0 && Count(c.Side, (K)c.A) >= mx)) return; if (c.A >= 100 && c.A < Tech.Lote) foreach (var b in Builds) if (b.Owner == c.Side && b.Queue.Contains(c.A)) return;
                     var cost = p.ItemCost(c.A); if (!p.Can(cost)) return; p.Pay(cost); e.Queue.Add(c.A); if (c.A < 100) p.Pop += Defs.Of((K)c.A).Pop;
                 }
                 return;
@@ -169,6 +169,7 @@ namespace Cinzas.Core
         }
         public bool Offers(Entity b, int q)
         {
+            if (q >= Tech.Lote) return b.Done && Receita.De(q) is { } r && r.Onde == b.T && P[b.Owner].Era >= r.Era;
             if (!b.Done) return false; if (Modo == Colonias) return OfereceColonias(b, q); if (q >= Tech.Cura) return Modo == Controle && b.T == K.Hq && q < Tech.Cura + Familias && !Cura[q - Tech.Cura] && Fragmentos[q - Tech.Cura] >= FragmentosDaCura; var p = P[b.Owner]; if (q == Tech.Era) return b.T == K.Hq && p.Era < 3; if (q == Tech.Key) return b.T == K.Cyber && p.Keys < 3; if (q > Tech.Era) return b.T == K.Lab && (q == Tech.Weapon ? p.Weapon : q == Tech.Armor ? p.Armor : p.Gather) < 3; var d = Defs.Of((K)q); return d.IsUnit && d.At == b.T && d.Era <= p.Era;
         }
         public bool Fits(Entity e, Entity t) => e.D.IsUnit && e.Inside == 0 && t.Owner == e.Owner && t.D.Capacity > 0 && t.Id != e.Id && e.D.Capacity == 0 && e.D.Layer == Layer.Ground && Load(t) + Weight(e) <= t.D.Capacity && (t.T is K.SeaLift or K.Shuttle || e.D.Pop == 1 && e.T != K.Scout);
@@ -306,6 +307,7 @@ namespace Cinzas.Core
             if (b.Doom != 0 && Tick >= b.Doom) { Hit(b, 1 << 28, null); return; } if (!b.Done) return; if (b.Cool > 0) b.Cool--; var p = P[b.Owner];
             if (b.D.Dmg > 0 && (b.D.Energy >= 0 || p.Eff >= 60 || b.Owner == Rebel)) { var f = Foe(b, b.D.Range, false); if (f != null) Fire(b, f); } if (b.Queue.Count == 0) return;
             int q = b.Queue[0], need = q < 100 ? Defs.Of((K)q).Time : q == Tech.Era ? Defs.EraTime[Math.Min(2, p.Era)] : Defs.TechTime(q); b.Progress += b.D.Energy < 0 ? p.Eff : 100; if (b.Progress < need * 100) return; b.Progress = 0; b.Queue.RemoveAt(0);
+            if (Receita.De(q) is { } lote) { p.Add(lote.Sai, lote.Qtd); Log.Add($"{b.Owner}:{lote.Nome}: pronto"); return; }
             if (q >= Tech.Cura) { if (q == Tech.Metropole) Promover(b); else if (q == Tech.Invencao) { Invencoes[b.Owner]++; Log.Add($"{b.Owner}:Invenção pronta: 1 ponto"); } else Curar(q - Tech.Cura); return; }
             if (q == Tech.Era) { p.Era++; Log.Add($"{b.Owner}:{Defs.EraNames[p.Era]}"); } else if (q == Tech.Weapon) p.Weapon++; else if (q == Tech.Armor) { p.Armor++; } else if (q == Tech.Gather) p.Gather++; else if (q == Tech.Key) p.Keys++; else Spawn(b, (K)q); if (q > Tech.Era) Log.Add($"{b.Owner}:{Tech.Names[q - 100]}: pesquisa concluída");
         }
