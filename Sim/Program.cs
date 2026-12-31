@@ -37,6 +37,18 @@ if (args.Length > 0 && args[0] is "duelo" or "novo" or "antigo" or "facil" or "d
     });
     return;
 }
+// "parou <semente>": difícil contra normal, a cada 1,5 min o que falta a cada um para a próxima era
+if (args.Length > 0 && args[0] == "parou")
+{
+    int s = int.Parse(args[1]), me = s % 2; var w = MapGen.Create((uint)s, [s % N, (s + 1 + s / N % (N - 1)) % N]); Bot a = new(me, (uint)s, 2), b = new(1 - me, (uint)s, 1); var lost = new int[2, 2]; var vivos = new Dictionary<int, (int, bool)>();
+    while (!w.Over && w.Tick < Limit)
+    {
+        w.Step(a.Think(w).Concat(b.Think(w)).ToList()); var ag = w.Units.Where(u => u.Owner is 0 or 1).ToDictionary(u => u.Id, u => (u.Owner, u.D.IsWorker)); foreach (var (id, v) in vivos) if (!ag.ContainsKey(id)) lost[v.Item1, v.Item2 ? 0 : 1]++; vivos = ag;
+        if (w.Tick % 900 != 0) continue; Console.WriteLine($"{w.Tick / 600.0:F1} min");
+        foreach (int i in new[] { me, 1 - me }) { var p = w.P[i]; if (!p.Alive) continue; var h = w.Builds.Find(x => x.Owner == i && x.T == K.Hq); var c = p.Era < 3 ? Defs.EraCost[p.Era] : null; Console.WriteLine($"  {(i == me ? "DIF" : "nor")} era {p.Era} op {w.Units.Count(u => u.Owner == i && u.D.IsWorker)} trop {w.Units.Where(u => u.Owner == i && !u.D.IsWorker).Sum(u => u.D.Pop)} pop {p.Pop}/{p.Cap} en {p.Made}/{p.Used} mortos op/tropa {lost[i, 0]}/{lost[i, 1]} fila [{string.Join(",", h?.Queue ?? new())}] falta [{(c == null ? "-" : string.Join(" ", c.Select((q, r) => q > p.Res[r] ? $"{(Res)r}:{p.Res[r]}/{q}" : "").Where(x => x != "")))}] estoque [{string.Join(" ", p.Res)}] coleta [{string.Join(" ", w.Units.Where(u => u.Owner == i && u.D.IsWorker).GroupBy(u => u.Order == Order.Gather ? u.CarryRes.ToString() : u.Order.ToString()).Select(g => $"{g.Key}{g.Count()}"))}] {string.Join(" ", w.Builds.Where(x => x.Owner == i).GroupBy(x => (x.T, x.Done)).Select(g => $"{g.Key.T}{g.Count()}{(g.Key.Done ? "" : "(obra)")}"))}"); }
+    }
+    return;
+}
 // "trava <semente>": numa partida longa, quem derruba o quê, onde a tropa morre e o que falta no estoque
 if (args.Length > 0 && args[0] == "trava")
 {
