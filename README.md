@@ -41,7 +41,13 @@ cd ../Jogo && dotnet build && godot --path .      # left click selects, right cl
 | `Art/` | Blender and Python scripts that generate models, textures and sound |
 | `tutorial/` | The mini game from the article |
 
-Code, comments and the detailed developer notes in [LEIAME.md](LEIAME.md) are in Portuguese.
+## Documentation
+
+- [Developer guide](DEVELOPMENT.md): build, test, art pipeline, balance measurements
+- [Comparison with other games](COMPARISON.md)
+- [First design draft](DESIGN_v1.md), kept for history
+
+The documentation is in English. Code, comments and command names are in Portuguese.
 
 ## Status
 
