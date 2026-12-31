@@ -6,6 +6,13 @@ public class ModosTests
     static void Roda(World w, int n, params Command[] c) { w.Step(c); for (int i = 1; i < n; i++) w.Step([]); }
     static void SemRebeldes(World w) { foreach (var u in w.Units.Where(u => u.Owner == w.Rebel).ToList()) { u.X = u.Y = 1500; u.HomeX = u.HomeY = 1; u.Order = Order.Idle; } }
 
+    // ---------- população ----------
+    [Fact] public void Populacao_vai_ate_250_e_a_partida_antiga_fica_em_120()
+    {
+        void Casas(World w, int n) { for (int i = 0; i < n; i++) w.Add(0, K.House, 10 + i % 10 * 3, 10 + i / 10 * 3); }
+        var w = MapGen.Create(3, [0, 1], 0); w.P[0].Era = 3; Casas(w, 10); Roda(w, 11); Assert.Equal(170, w.P[0].Cap); Casas(w, 20); Roda(w, 10); Assert.Equal(250, w.P[0].Cap);
+        foreach (var l in new[] { "COMECA7|5|0|1|0,3|1|0", "COMECA8|5|0|1|0,3|1|0|0" }) { var p = new Partida(l); p.W.P[0].Era = 3; Casas(p.W, 30); Roda(p.W, 11); Assert.Equal(120, p.W.P[0].Cap); }
+    }
     // ---------- fabricação sob encomenda ----------
     static World Oficina(out Entity b, K k) { var w = MapGen.Create(3, [0, 1], 0); w.P[0].Era = 1; b = w.Add(0, k, 40, 40); for (int i = 0; i < 11; i++) w.P[0].Res[i] = 0; return w; }
     [Fact] public void Cada_receita_cobra_e_entrega()

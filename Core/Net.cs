@@ -13,15 +13,15 @@ namespace Cinzas.Core
     public sealed class Partida
     {
         public readonly World W; public readonly int Me; public readonly int[] Nations; public readonly string Inicio; public readonly List<string> Historia = new List<string>(); readonly IBot?[] bots; readonly uint seed; readonly int level;
-        /// COMECA8|semente|planeta|nível|nações|humanos|modo|eu. O COMECA7 antigo não tem o modo e vale como Conquista, que não mudou.
+        /// COMECA9|semente|planeta|nível|nações|humanos|modo|eu. O COMECA8 tinha população máxima de 120. O COMECA7 também, e não tem o modo: vale como Conquista.
         public Partida(string linha)
         {
             var a = linha.Split('|'); Inicio = linha; seed = uint.Parse(a[1]); level = int.Parse(a[3]); Nations = a[4].Split(',').Select(int.Parse).ToArray(); int humans = int.Parse(a[5]), modo = a.Length > 7 ? int.Parse(a[6]) : 0; Me = int.Parse(a[^1]);
-            W = MapGen.Create(seed, Nations, int.Parse(a[2]), modo, level); bots = new IBot?[Nations.Length]; for (int i = humans; i < bots.Length; i++) bots[i] = Robo(i);
+            W = MapGen.Create(seed, Nations, int.Parse(a[2]), modo, level); if (a[0] != Marca) W.MaxPop = World.PopAntiga; bots = new IBot?[Nations.Length]; for (int i = humans; i < bots.Length; i++) bots[i] = Robo(i);
         }
         IBot Robo(int lado) => W.Modo == World.Colonias ? new BotColono(lado, seed, level) : new Bot(lado, seed, level);
         /// Muda junto com o mapa ou as regras: partidas salvas antes disso não abrem, em vez de abrir erradas.
-        public const string Marca = "COMECA8", MarcaAntiga = "COMECA7";
+        public const string Marca = "COMECA9"; static readonly string[] Antigas = { "COMECA7", "COMECA8" };
         public static string Comeco(uint seed, int planet, int level, int[] nations, int humans, int me, int modo = 0) => $"{Marca}|{seed}|{planet}|{level}|{string.Join(",", nations)}|{humans}|{modo}|{me}";
         public static string Texto(IEnumerable<Command> c) => string.Join(";", c.Select(x => $"{x.Side},{(int)x.Type},{x.Unit},{x.A},{x.B},{x.C}"));
         public static List<Command> Ler(string s)
@@ -38,7 +38,7 @@ namespace Cinzas.Core
         public string Salvar() => Inicio + "\n" + string.Join("\n", Historia) + $"\nFIM|{W.Tick}\n";
         public static Partida Carregar(string texto)
         {
-            var l = texto.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries); if (!l[0].StartsWith(Marca + "|") && !l[0].StartsWith(MarcaAntiga + "|")) throw new InvalidDataException("partida salva em outra versão do mapa"); var p = new Partida(l[0]); int i = 1; int end = int.Parse(l[^1].Split('|')[1]); var none = new List<Command>();
+            var l = texto.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries); if (!l[0].StartsWith(Marca + "|") && !Antigas.Contains(l[0].Split('|')[0])) throw new InvalidDataException("partida salva em outra versão do mapa"); var p = new Partida(l[0]); int i = 1; int end = int.Parse(l[^1].Split('|')[1]); var none = new List<Command>();
             while (p.W.Tick < end) { while (i < l.Length - 1 && l[i][0] != 'T' && int.Parse(l[i].Split('|')[2]) == p.W.Tick) p.Linha(l[i++]); if (i < l.Length - 1 && l[i][0] == 'T' && int.Parse(l[i].Split('|')[1]) == p.W.Tick) p.Linha(l[i++]); else { none.Clear(); p.Tick(none); } } return p;
         }
     }
@@ -46,7 +46,7 @@ namespace Cinzas.Core
     /// Servidor de uma sala para até 4 pessoas. Só repassa ordens em ordem; as regras rodam igual em cada máquina.
     public sealed class Servidor : IDisposable
     {
-        public const int Porta = 7777, Max = 4; public const string Versao = "8";
+        public const int Porta = 7777, Max = 4; public const string Versao = "9";
         sealed class C { public TcpClient T = null!; public NetworkStream S = null!; public string Nome = "", Chave = ""; public int Nacao, Lado = -1; public bool Pronto, Vivo = true; public readonly ConcurrentQueue<string> Entra = new ConcurrentQueue<string>(); public readonly BlockingCollection<byte[]> Sai = new BlockingCollection<byte[]>(20000); }
         readonly TcpListener l; readonly List<C> cs = new List<C>(); readonly object trava = new object(); volatile bool fim; readonly Action<string> log; int planeta, bots, nivel = 1, modo; bool jogando; int tick; readonly List<string> hist = new List<string>(); readonly string?[] donos = new string?[Max]; string comeco = ""; readonly Dictionary<int, string> hashes = new Dictionary<int, string>(); int vazio;
         public int PortaReal => ((IPEndPoint)l.LocalEndpoint).Port;

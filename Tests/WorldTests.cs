@@ -35,7 +35,7 @@ public class WorldTests
     {
         var w = Vazio(); for (int y = 0; y < 30; y++) if (y != 15) w.Add(0, K.Wall, 20, y); w.Add(0, K.Gate, 20, 15); var a = w.Add(0, K.Worker, 15, 15); var b = w.Add(1, K.Worker, 15, 14); Roda(w, 300, new(0, Cmd.Move, a.Id, 26, 15), new(1, Cmd.Move, b.Id, 26, 15)); Assert.Equal(26, a.Cx); Assert.True(b.Cx < 20);
     }
-    [Fact] public void Constroi_uma_casa() { var w = Vazio(); var u = w.Add(0, K.Worker, 8, 8); Roda(w, 400, new Command(0, Cmd.Place, u.Id, 10, 8, (int)K.House)); var b = w.Builds.Find(x => x.T == K.House)!; Assert.True(b.Done); Assert.Equal(940, w.P[0].Res[1] + (1000 - 940 - 60)); Assert.Equal(18, w.P[0].Cap); }
+    [Fact] public void Constroi_uma_casa() { var w = Vazio(); var u = w.Add(0, K.Worker, 8, 8); Roda(w, 400, new Command(0, Cmd.Place, u.Id, 10, 8, (int)K.House)); var b = w.Builds.Find(x => x.T == K.House)!; Assert.True(b.Done); Assert.Equal(940, w.P[0].Res[1] + (1000 - 940 - 60)); Assert.Equal(26, w.P[0].Cap); }
     [Fact] public void Patente_sobe_com_abates() { var w = Vazio(); var t = w.Add(0, K.Tank, 15, 15); for (int i = 0; i < 6; i++) w.Add(1, K.Worker, 17, 13 + i); int hp = w.MaxHp(t); Roda(w, 400, new Command(0, Cmd.March, t.Id, 18, 15)); Assert.True(t.Rank >= 2, $"{t.Kills}"); Assert.True(w.MaxHp(t) > hp); }
     [Theory]
     [InlineData(K.Truck)] [InlineData(K.Ferry)] [InlineData(K.Airliner)]

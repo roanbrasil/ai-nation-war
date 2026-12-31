@@ -31,7 +31,7 @@ namespace Cinzas.Core
             int pending = 0; bool housing = false; foreach (var b in w.Builds) if (b.Owner == me && !b.Done) { pending++; housing |= b.T == K.House; if (!workers.Exists(u => u.Order == Order.Build && u.Target == b.Id)) Send(workers, b, 2); }
             foreach (var b in w.Builds) if (b.Owner == me && b.Done && b.Hp < b.D.Hp * 7 / 10 && !workers.Exists(u => u.Order == Order.Build && u.Target == b.Id)) { Send(workers, b, 1); break; }
             if (workers.FindAll(u => u.Order == Order.Build && w.Get(u.Target) is { } m && m.D.IsUnit).Count < 2) foreach (var v in army) if (v.D.Class != Kls.Infantry && v.Hp < w.MaxHp(v) * 7 / 10 && v.Order == Order.Idle && World.Dist2(v, hq) < 18L * 18 * 1000000 && !workers.Exists(u => u.Order == Order.Build && u.Target == v.Id)) { Send(workers, v, 1); break; } // máquina ferida perto da base
-            if (pending >= 3) return; var goals = new List<K>(); if (p.Cap < World.MaxPop && p.Pop + 5 + p.Era * 2 >= p.Cap && !housing) goals.Add(K.House);
+            if (pending >= 3) return; var goals = new List<K>(); if (p.Cap < w.MaxPop && p.Pop + 5 + p.Era * 2 >= p.Cap && !housing) goals.Add(K.House);
             void G(K k, int n) { if (Have(k) < n) goals.Add(k); }
             if (workers.Count >= 5) G(K.Depot, 1); if (workers.Count >= 7) { G(K.Barracks, 1); G(K.Farm, 2); } if (workers.Count >= 10) { G(K.Farm, 3); G(K.Wind, 2); G(K.Turret, 1); }
             if (p.Era >= 1) { if (p.Used + 8 > p.Made) goals.Insert(0, p.Era >= 3 && p.Res[(int)Res.Uranium] > 20 && Have(K.Nuclear) == 0 ? K.Nuclear : p.Res[(int)Res.Oil] > 120 && Have(K.Thermal) < 2 ? K.Thermal : p.Res[(int)Res.Silicon] > 60 ? K.Solar : K.Wind); G(K.OilRig, 1); G(K.Depot, 2); G(K.Factory, 1); G(K.ChipFab, 1); G(K.Robotics, 1); G(K.Refinery, 1); G(K.Lab, 1); G(K.Farm, 5); G(K.OilRig, 2); G(K.Turret, 3); G(K.AntiAir, 1); G(K.Firewall, 1); }
@@ -155,7 +155,7 @@ namespace Cinzas.Core
             }
             if (threat != null && danger * 2 > force) return;
             int ready = 0; foreach (var a in home) { long d = ToStage(a); if (d < Cells(12)) ready += a.D.Pop; if (a.Order == Order.Idle && d > Cells(7) && (w.Tick / 10 + a.Id) % 4 == 0) Go(a, Cmd.March, stageX + rng.Next(5) - 2, stageY + rng.Next(5) - 2); }
-            bool full = p.Pop >= World.MaxPop - 6; if (w.Tick < peace || ready == 0 || (group.Count == 0 ? ready < wave && !full : ready < Math.Max(8, force / 2))) return;
+            bool full = p.Pop >= w.MaxPop - 6; if (w.Tick < peace || ready == 0 || (group.Count == 0 ? ready < wave && !full : ready < Math.Max(8, force / 2))) return;
             if (group.Count == 0) { strike0 = 0; wave = Math.Min(level == 0 ? 12 : 24 + 12 * level, wave + 4 + 2 * level); }
             foreach (var a in home) if (ToStage(a) < Cells(12)) { strike.Add(a.Id); strike0 += a.D.Pop; Go(a, Cmd.March, goal.Cx + rng.Next(5) - 2, gy); }
         }

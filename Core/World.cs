@@ -35,7 +35,9 @@ namespace Cinzas.Core
     /// Regras do jogo. Só inteiros: float pode divergir entre máquinas e impediria replay e multiplayer lockstep.
     public sealed partial class World
     {
-        public const int Tile = 1000, TicksPerSecond = 10, CarryMax = 10, MaxPop = 120, Hostages = 12, RescueWork = 50;
+        public const int PopAntiga = 120; public int MaxPop = 250; // partidas salvas até a 0.3.0 seguem com 120
+        public static readonly int[] ExtraAlojamento = { 0, 2, 4, 8 }; // por era: cada alojamento abriga 8, 10, 12 e 16
+        public const int Tile = 1000, TicksPerSecond = 10, CarryMax = 10, Hostages = 12, RescueWork = 50;
         public readonly Map Map; public readonly Player[] P; public readonly int Rebel; public readonly Planet Planet; public int Tick; public int Winner = -1; public bool Over;
         public readonly List<Entity> Units = new List<Entity>(), Builds = new List<Entity>(), Nodes = new List<Entity>(); // Units inclui animais
         public readonly List<string> Log = new List<string>(); public readonly List<(int X, int Y, int R)> Blasts = new List<(int, int, int)>(); // para a tela; limpos a cada tick
@@ -91,7 +93,7 @@ namespace Cinzas.Core
             foreach (var u in Units) if (u.Owner >= 0) { P[u.Owner].Pop += u.D.Pop; P[u.Owner].Used -= u.D.Energy; }
             foreach (var b in Builds)
             {
-                var p = P[b.Owner]; foreach (int q in b.Queue) if (q < 100) p.Pop += Defs.Of((K)q).Pop; if (!b.Done) continue; p.Cap += b.D.Pop; p.Store += b.D.Store; int e = b.D.Energy;
+                var p = P[b.Owner]; foreach (int q in b.Queue) if (q < 100) p.Pop += Defs.Of((K)q).Pop; if (!b.Done) continue; p.Cap += b.D.Pop + (b.T == K.House && MaxPop > PopAntiga ? ExtraAlojamento[p.Era] : 0); p.Store += b.D.Store; int e = b.D.Energy;
                 if (b.T == K.Wind) e = Wind * Planet.Wind / 100; if (b.T == K.Solar) e = e * Planet.Solar / 100; if (b.T == K.Thermal) { if (Tick % 40 == 0) b.Amount = p.Res[(int)Res.Oil] > 0 ? 1 : 0; if (b.Amount == 0) e = 0; else if (Tick % 40 == 0) p.Res[(int)Res.Oil]--; } if (b.T == K.Nuclear) { if (Tick % 100 == 0) b.Amount = p.Res[(int)Res.Uranium] > 0 ? 1 : 0; if (b.Amount == 0) e = 0; else if (Tick % 100 == 0) p.Res[(int)Res.Uranium]--; }
                 if (e > 0) p.Made += e * p.N.Energy / 100; else p.Used -= e;
                 if (b.Queue.Count > 0) continue; if (b.T == K.OilRig && Tick % 20 == 0) p.Add(Res.Oil, Math.Max(1, (b.Progress += p.N.Oil * Planet.Oil / 100 * p.Eff / 100) / 100)); if (b.T == K.OilRig) b.Progress %= 100;

@@ -307,7 +307,7 @@ Leva 12 unidades, até tanques.|Carries 12 units, even tanks.
 Centro de comando|Command center
 Treina operários, recebe recursos e avança de era.|Trains workers, receives resources and advances the age.
 Alojamento|Housing
-Moradia: aumenta o limite de população em 8.|Housing: raises the population limit by 8.
+Moradia: abriga 8 pessoas, e 10, 12 e 16 nas eras seguintes. Limite de 250.|Housing: room for 8 people, then 10, 12 and 16 in later ages. The limit is 250.
 Armazém|Depot
 Guarda mais 400 de cada recurso. Ponto de entrega: faça perto das minas.|Stores 400 more of each resource. Drop-off point: build it near the mines.
 Plantação|Farm

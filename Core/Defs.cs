@@ -109,7 +109,7 @@ namespace Cinzas.Core
             Unit(K.Destroyer, "Destróier", S, W, K.Port, 2, 520, 120, 70, 11, 34, 340, C(iron: 220, gold: 80, graphene: 30, oil: 70), "Bombardeia a costa de longe.", vb: 140, va: 40, sight: 11, splash: 1, pop: 3);
             Unit(K.SeaLift, "Navio de transporte", S, W, K.Port, 1, 320, 150, 0, 0, 10, 200, C(wood: 100, iron: 60, oil: 20), "Leva 12 unidades, até tanques.", cap: 12, pop: 2);
             Build(K.Hq, "Centro de comando", 0, 4, 2400, 1200, C(wood: 400, stone: 300, iron: 300), 15, "Treina operários, recebe recursos e avança de era.", 10, 14, 7, 8, 10, 80, store: 600);
-            Build(K.House, "Alojamento", 0, 2, 500, 180, C(wood: 60), 0, "Moradia: aumenta o limite de população em 8.", 8);
+            Build(K.House, "Alojamento", 0, 2, 500, 180, C(wood: 60), 0, "Moradia: abriga 8 pessoas, e 10, 12 e 16 nas eras seguintes. Limite de 250.", 8);
             Build(K.Depot, "Armazém", 0, 2, 600, 150, C(wood: 80, stone: 20), 0, "Guarda mais 400 de cada recurso. Ponto de entrega: faça perto das minas.", store: 400);
             Build(K.Farm, "Plantação", 0, 3, 300, 150, C(wood: 70), 0, "Comida sem fim. Até 3 operários trabalham nela.");
             Build(K.Barracks, "Quartel", 0, 3, 1100, 300, C(wood: 120, stone: 40), 0, "Treina soldados humanos.");
