@@ -44,18 +44,18 @@ public static class Kit
         // cor, cor gasta, metal, metal gasto, aspereza, desgaste, poeira, escala, relevo, textura
         var (b, w, me, mw, r, we, d, s, ns, t) = n switch
         {
-            "wall" => (C(.27f, .285f, .31f), C(.12f, .125f, .13f), .12f, .45f, .5f, .12f, .12f, .36f, .8f, "painel"),
-            "sov" => (C(.030f, .037f, .052f), C(.30f, .32f, .35f), .45f, .95f, .32f, .36f, .14f, .42f, 1.1f, "painel"),
-            "plate" => (C(.13f, .145f, .17f), C(.07f, .072f, .078f), .5f, .55f, .38f, .22f, .15f, .5f, .9f, "painel"),
+            "wall" => (C(.47f, .50f, .525f), C(.25f, .27f, .29f), .30f, .45f, .36f, .07f, .06f, .36f, .8f, "painel"),
+            "sov" => (C(.060f, .082f, .110f), C(.20f, .22f, .25f), .42f, .8f, .42f, .16f, .08f, .42f, 1.0f, "painel"),
+            "plate" => (C(.052f, .078f, .112f), C(.15f, .17f, .19f), .55f, .7f, .34f, .12f, .08f, .5f, .9f, "painel"),
             "rust" => (C(.24f, .095f, .038f), C(.09f, .04f, .022f), .35f, .45f, .72f, .75f, .35f, .5f, .8f, "painel"),
-            "olive" => (C(.085f, .115f, .042f), C(.24f, .22f, .19f), .1f, .85f, .5f, .42f, .3f, .4f, 1f, "painel"),
+            "olive" => (C(.20f, .225f, .245f), C(.10f, .11f, .12f), .40f, .7f, .40f, .14f, .10f, .4f, 1f, "painel"),
             "tan" => (C(.32f, .24f, .14f), C(.17f, .12f, .07f), 0f, 0f, .9f, .4f, .35f, .8f, .5f, "concreto"),
-            "dark" => (C(.018f, .018f, .02f), C(.12f, .11f, .10f), .4f, .8f, .6f, .25f, .45f, .6f, .5f, "painel"),
+            "dark" => (C(.013f, .017f, .023f), C(.09f, .095f, .10f), .4f, .7f, .45f, .12f, .15f, .6f, .5f, "painel"),
             "cloth" => (C(.12f, .115f, .09f), C(.07f, .06f, .05f), 0f, 0f, .95f, .4f, .2f, 1.2f, .3f, "concreto"),
             "orange" => (C(.55f, .16f, .03f), C(.25f, .10f, .04f), 0f, 0f, .85f, .35f, .25f, 1.1f, .3f, "concreto"),
             "yellow" => (C(.62f, .38f, .03f), C(.2f, .13f, .06f), 0f, .5f, .5f, .4f, .2f, 1f, .3f, "concreto"),
             "time" => (C(.5f, .5f, .5f), C(.16f, .16f, .17f), .2f, .6f, .34f, .0f, .05f, .45f, .7f, "painel"),
-            "white" => (C(.56f, .58f, .60f), C(.27f, .28f, .30f), .05f, .4f, .38f, .10f, .10f, .4f, .8f, "painel"),
+            "white" => (C(.55f, .58f, .60f), C(.30f, .32f, .34f), .32f, .4f, .32f, .06f, .05f, .4f, .8f, "painel"),
             "leaf" => (Folha, Folha * .55f, 0f, 0f, .85f, .55f, .0f, .5f, .9f, "concreto"),
             "leaf2" => (Folha2, Folha2 * .6f, 0f, 0f, .85f, .55f, .0f, .5f, .9f, "concreto"),
             "bark" => (C(.13f, .085f, .05f), C(.07f, .045f, .03f), 0f, 0f, .95f, .6f, .1f, .9f, 1.2f, "concreto"),
@@ -108,6 +108,12 @@ public static class Kit
         ulong fl = ((ulong)Mesh.ArrayCustomFormat.RgbFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift) | ((ulong)Mesh.ArrayCustomFormat.RgbFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift); var im = new ImporterMesh(); im.AddSurface(Mesh.PrimitiveType.Triangles, a, null, null, Mat("corpo"), f, fl); im.GenerateLods(25, 60, new Godot.Collections.Array()); o.Mesh = im.GetMesh(); return moldes[f] = o;
     }
 
+    /// Os modelos de estúdio (materiais hd_, ver Art/modelos_hd.py) mantêm o acabamento próprio e ganham versões mais leves para longe.
+    static ArrayMesh Niveis(Mesh m)
+    {
+        var im = new ImporterMesh(); for (int i = 0; i < m.GetSurfaceCount(); i++) im.AddSurface(Mesh.PrimitiveType.Triangles, m.SurfaceGetArrays(i), null, null, m.SurfaceGetMaterial(i), m.SurfaceGetMaterial(i).ResourceName);
+        im.GenerateLods(25, 60, new Godot.Collections.Array()); return im.GetMesh();
+    }
     /// Peças do modelo pelo nome dado no Blender (corpo, arma, coxa…).
     public static List<(string Part, Mesh Mesh)> Model(string f)
     {
@@ -119,7 +125,8 @@ public static class Kit
         {
             if (n is MeshInstance3D mi)
             {
-                for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++) mi.Mesh.SurfaceSetMaterial(i, Mat(mi.Mesh.SurfaceGetMaterial(i).ResourceName));
+                bool hd = false; for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++) { string q = mi.Mesh.SurfaceGetMaterial(i).ResourceName; if (q.StartsWith("hd_")) hd = true; else mi.Mesh.SurfaceSetMaterial(i, Mat(q)); }
+                if (hd) mi.Mesh = Niveis(mi.Mesh);
                 l.Add((new string(((string)n.Name).TakeWhile(char.IsLetter).ToArray()), mi.Mesh));
             }
             foreach (var c in n.GetChildren()) Walk(c);

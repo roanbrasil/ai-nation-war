@@ -5,7 +5,7 @@ namespace Cinzas.Core
     /// Mapa sorteado e exatamente justo: sorteia um quarto e espelha nos outros três. Lago no centro com uma ilha rica.
     public static class MapGen
     {
-        public const int Size = 112;
+        public const int Size = 176; // era 112: agora há muito mais mapa escuro para explorar
         public static World Create(uint seed, int[] nations, int planet = 0) { for (uint k = 0; ; k++) { var w = Try(seed + k * 1000, nations, planet); if (w != null) return w; } }
         static World? Try(uint seed, int[] nations, int planet)
         {
@@ -39,7 +39,7 @@ namespace Cinzas.Core
             }
             // ilha: só de barco ou pelo ar
             Put(K.UraniumMine, C - 1, C - 1, 1500); Put(K.GoldMine, C - 3, C - 1, 1500); Put(K.OilSpring, C - 4, C - 4); Put(K.OilSpring, C - 9, C - 9, 0, true); w.Add(w.Rebel, K.Spider, C - 1, C - 3); w.Add(w.Rebel, K.HeavyBot, C, C + 2);
-            for (int q = 0; q < 26; q++) // matas, pedras e bichos soltos
+            for (int q = 0; q < 72; q++) // matas, pedras e bichos soltos
             {
                 int x = 2 + r.Next(C - 3), y = 2 + r.Next(C - 3), rd = 1 + r.Next(3); if (Math.Abs(x - B - 2) + Math.Abs(y - B - 2) < 18 + rd || x > C - 7 && y < 21 || y > C - 7 && x < 21) continue; int z = r.Next(10);
                 if (z == 0) { K k = new[] { K.StoneMine, K.IronMine, K.SiliconMine, K.GraphiteMine }[r.Next(4)]; Mine(k, x, y, 3); } else if (z == 1) { Live(K.Wolf, x, y); Live(K.Wolf, x + 1, y); } else if (z == 2) { Live(K.Deer, x, y); Live(K.Deer, x + 1, y); Live(K.Deer, x, y + 1); } else Grove(x, y, rd, 65);
@@ -48,7 +48,7 @@ namespace Cinzas.Core
             for (int i = 0; i < n; i++)
             {
                 var (bx, by) = corner[i]; w.Add(i, K.Hq, bx, by); var p = w.P[i]; p.Res[0] = 200; p.Res[1] = 200; p.Res[2] = 100; p.Res[3] = 60; int sx = bx < C ? 1 : -1, sy = by < C ? 1 : -1;
-                foreach (var (k, fx, fy) in new[] { (K.Worker, 4, 1), (K.Worker, 1, 4), (K.Scout, 4, 4) }) w.Add(i, k, sx > 0 ? bx + fx : bx + 3 - fx, sy > 0 ? by + fy : by + 3 - fy); // três no começo
+                foreach (var (k, fx, fy) in new[] { (K.Worker, 4, 1), (K.Rifle, 1, 4), (K.Scout, 4, 4) }) w.Add(i, k, sx > 0 ? bx + fx : bx + 3 - fx, sy > 0 ? by + fy : by + 3 - fy); // um construtor, um soldado e um veículo
             }
             var f = m.Field(corner[0].X, corner[0].Y, 4, Layer.Ground, 0); foreach (var (bx, by) in corner) if (f[(by + 5) * S + bx] == int.MaxValue) return null;
             foreach (var t in w.Nodes) if (t.D.IsNode && t.T != K.Tree && Math.Abs(t.Cx - C) + Math.Abs(t.Cy - C) > 28) { bool ok = false; for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) if (m.In(t.Cx + i, t.Cy + j) && f[(t.Cy + j) * S + t.Cx + i] < int.MaxValue) ok = true; if (!ok) return null; }

@@ -32,3 +32,19 @@ Para jogar: atalho "AI Nation WAR" na área de trabalho, ou `./jogar.sh`. A ajud
   - Só alguns modelos: `SO="tanque lancha" blender ...`; só alguns ícones: acrescente os nomes no fim
 
 Comparação com outros jogos: `COMPARACAO.md`.
+
+## Frota e passageiros
+
+Selecione a tropa e clique com o botão direito em um transporte próprio com espaço. Selecione o veículo para consultar os ocupantes, escolha a ação de desembarque e indique o destino. Barcos precisam de terra acessível por perto. A balsa de desembarque e a nave de transporte também aceitam tanques.
+
+A frota inclui caminhão, barco, avião, nave e transporte por levitação, além do interceptor e do tanque flutuante. Aurora, Vetor e Atlas saem da robótica.
+
+Veículos terrestres, aeronaves e embarcações têm cinco níveis, com promoções em 2, 5, 9 e 15 pontos. Em combate, a pontuação depende da população da unidade derrotada. Transportes ganham pontos pelo peso desembarcado a pelo menos seis casas do embarque. Cada promoção acrescenta 12% da vida e do dano básicos.
+
+Para gerar as 12 poses de referência, execute na raiz do projeto com Blender disponível no PATH.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P Art/passageiros.py -- /tmp/ainw-passageiros
+```
+
+As poses de embarque, assento e pilotagem são modelos estáticos para o estúdio. Durante o transporte, o jogo oculta as unidades embarcadas.

@@ -124,7 +124,7 @@ namespace Cinzas.Core
             if (k == K.OilRig) return spring; if (spring) return false; if (k == K.Port) { if (water < 3 || land < 2) return false; } else if (water > 0) return false;
             if (d.Size > 1 || k != K.Gate) foreach (var u in Units) if (u.Inside == 0 && u.D.Layer != Layer.Air && u.Owner != side && u.Cx >= x && u.Cx < x + d.Size && u.Cy >= y && u.Cy < y + d.Size) return false; return true;
         }
-        public int Count(int side, K k) { int n = 0; foreach (var b in Builds) if (b.Owner == side) { if (b.T == k) n++; foreach (int q in b.Queue) if (q == (int)k) n++; } if (k <= K.SeaLift) foreach (var u in Units) if (u.Owner == side && u.T == k) n++; return n; }
+        public int Count(int side, K k) { int n = 0; foreach (var b in Builds) if (b.Owner == side) { if (b.T == k) n++; foreach (int q in b.Queue) if (q == (int)k) n++; } if (Defs.Of(k).IsUnit) foreach (var u in Units) if (u.Owner == side && u.T == k) n++; return n; }
         // ---------- AI Security ----------
         public const int HackLimit = 10; // por inimigo: 1 ponto por unidade, 5 por base
         readonly Rng luck = new Rng(77);
@@ -169,7 +169,7 @@ namespace Cinzas.Core
         {
             if (!b.Done) return false; var p = P[b.Owner]; if (q == Tech.Era) return b.T == K.Hq && p.Era < 3; if (q == Tech.Key) return b.T == K.Cyber && p.Keys < 3; if (q > Tech.Era) return b.T == K.Lab && (q == Tech.Weapon ? p.Weapon : q == Tech.Armor ? p.Armor : p.Gather) < 3; var d = Defs.Of((K)q); return d.IsUnit && d.At == b.T && d.Era <= p.Era;
         }
-        public bool Fits(Entity e, Entity t) => t.Owner == e.Owner && t.D.Capacity > 0 && t.Id != e.Id && e.D.Capacity == 0 && e.D.Layer == Layer.Ground && Load(t) + Weight(e) <= t.D.Capacity && (t.T == K.SeaLift || e.D.Pop == 1 && e.T != K.Scout);
+        public bool Fits(Entity e, Entity t) => e.D.IsUnit && e.Inside == 0 && t.Owner == e.Owner && t.D.Capacity > 0 && t.Id != e.Id && e.D.Capacity == 0 && e.D.Layer == Layer.Ground && Load(t) + Weight(e) <= t.D.Capacity && (t.T is K.SeaLift or K.Shuttle || e.D.Pop == 1 && e.T != K.Scout);
         static int Weight(Entity e) => e.D.Pop; static int Load(Entity t) => t.Load;
         public bool CanHit(Entity e, Entity t) => e.D.Dmg > 0 && !t.D.IsNode && t.T != K.City && e.D.Vs(t.D.Class) > 0 && t.Inside == 0;
 
@@ -188,7 +188,7 @@ namespace Cinzas.Core
                     var near = t.D.IsBuilding && t.D.Dmg == 0 ? Foe(e, d.Range, false) : null; Fire(e, near ?? t); break; // no caminho para um prédio, responde a quem chega perto
                 }
                 case Order.Gather: Gather(e); break; case Order.Build: Construct(e); break;
-                case Order.Board: { var t = Get(e.Target); if (t == null || !Fits(e, t)) { e.Order = Order.Idle; break; } if (Within(e, t, Tile * 5 / 2)) { e.Inside = t.Id; t.Load += Weight(e); e.Order = Order.Idle; } else GoTo(e, t); break; }
+                case Order.Board: { var t = Get(e.Target); if (t == null || !Fits(e, t)) { e.Order = Order.Idle; break; } if (Within(e, t, Tile * 5 / 2)) { e.Inside = t.Id; e.X = t.X; e.Y = t.Y; t.Load += Weight(e); e.Order = Order.Idle; } else GoTo(e, t); break; }
                 case Order.Unload: if (Go(e, e.TX, e.TY, 1)) { Drop(e); e.Order = Order.Idle; } break;
                 case Order.Rescue:
                 {
@@ -263,10 +263,23 @@ namespace Cinzas.Core
             if (t.T == K.Farm && e.D.IsWorker) { Set(e, Order.Gather, t); e.TX = t.Cx; e.TY = t.Cy; return; }
             if (t.T == K.Depot) { Entity? b = null; long bd = 9L * Tile * 9 * Tile; foreach (var n in Nodes) if (n.D.IsNode && n.T != K.OilSpring && Dist2(t, n) is var d && d < bd) { bd = d; b = n; } if (b != null) { Set(e, Order.Gather, b); e.TX = b.Cx; e.TY = b.Cy; } }
         }
+        void Experience(Entity e, int points)
+        {
+            e.Kills += points;
+            while (e.Rank < 4 && e.Kills >= Defs.RankKills[e.Rank+1])
+            {
+                int hp = MaxHp(e);
+                e.Rank++;
+                e.Hp += MaxHp(e)-hp;
+            }
+        }
         void Drop(Entity t)
         {
             foreach (var u in Units) if (u.Inside == t.Id) for (int r = 0; r < 5 && u.Inside != 0; r++) for (int y = t.Cy - r; y <= t.Cy + r && u.Inside != 0; y++) for (int x = t.Cx - r; x <= t.Cx + r; x++)
-                if (Math.Max(Math.Abs(x - t.Cx), Math.Abs(y - t.Cy)) == r && Map.Pass(x, y, Layer.Ground, u.Owner)) { u.X = x * Tile + 500; u.Y = y * Tile + 500; u.Inside = 0; u.Order = Order.Idle; t.Load -= Weight(u); break; }
+                if (Math.Max(Math.Abs(x - t.Cx), Math.Abs(y - t.Cy)) == r && Map.Pass(x, y, Layer.Ground, u.Owner)) {
+                    // Só pontua após desembarque e deslocamento real desde o embarque.
+                    if (Dist2(u,t) >= 36L * Tile * Tile) Experience(t, Weight(u));
+                    u.X = x * Tile + 500; u.Y = y * Tile + 500; u.Inside = 0; u.Order = Order.Idle; t.Load -= Weight(u); break; }
         }
 
         // ---------- prédios ----------
@@ -317,7 +330,7 @@ namespace Cinzas.Core
             for (int i = 0; i < hurt.Count; i++)
             {
                 var e = Get(hurt[i]); if (e == null) continue; e.Hp -= damage[e.Id]; if (e.Hp > 0) continue; dead.Add(e);
-                if (killer.TryGetValue(e.Id, out int k) && Get(k) is { } by && by.Owner >= 0) { P[by.Owner].Killed++; if (e.Owner >= 0 && by.D.IsUnit) { by.Kills += Math.Max(1, e.D.Pop); while (by.Rank < 4 && by.Kills >= Defs.RankKills[by.Rank + 1]) { int m = MaxHp(by); by.Rank++; by.Hp += MaxHp(by) - m; } } }
+                if (killer.TryGetValue(e.Id, out int k) && Get(k) is { } by && by.Owner >= 0) { P[by.Owner].Killed++; if (e.Owner >= 0 && by.D.IsUnit) { Experience(by, Math.Max(1, e.D.Pop)); } }
             }
             hurt.Clear(); damage.Clear(); killer.Clear();
             foreach (var e in dead)

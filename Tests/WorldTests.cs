@@ -10,9 +10,9 @@ public class WorldTests
     {
         for (uint s = 1; s < 30; s++) { var w = MapGen.Create(s, [0, 1, 2, 3]); const int S = MapGen.Size; for (int i = 0; i < S * S; i++) { int x = i % S, y = i / S; Assert.Equal(w.Map.Water[i], w.Map.Water[y * S + S - 1 - x]); Assert.Equal(w.Map.Free(x, y), w.Map.Free(S - 1 - x, y)); Assert.Equal(w.Map.Free(x, y), w.Map.Free(x, S - 1 - y)); } Assert.All(Enumerable.Range(0, 4), p => Assert.Equal(3, w.Units.Count(u => u.Owner == p))); }
     }
-    [Fact] public void Comeca_com_tres_e_mapa_escuro() { var w = MapGen.Create(1, [0, 1]); w.Step([]); Assert.Equal(2, w.Units.Count(u => u.Owner == 0 && u.T == K.Worker)); Assert.InRange(w.P[0].Vis.Count(v => v > 0), 100, 1500); }
+    [Fact] public void Comeca_com_tres_e_mapa_escuro() { var w = MapGen.Create(1, [0, 1]); w.Step([]); Assert.Equal(new[] { K.Worker, K.Scout, K.Rifle }, w.Units.Where(u => u.Owner == 0).Select(u => u.T).OrderBy(t => t)); Assert.InRange(w.P[0].Vis.Count(v => v > 0), 100, 1500); }
     [Fact] public void Operario_coleta_e_entrega() { var w = Vazio(); w.P[0].Res[1] = 0; var t = w.Add(-1, K.Tree, 10, 4); var u = w.Add(0, K.Worker, 8, 4); Roda(w, 500, new Command(0, Cmd.Gather, u.Id, t.Id)); Assert.True(w.P[0].Res[1] >= 20); Assert.Equal(90, t.Amount + w.P[0].Res[1] + u.Carry); }
-    [Fact] public void Humano_custa_comida_e_robo_custa_chips() { for (var k = K.Worker; k <= K.SeaLift; k++) { var d = Defs.Of(k); if (d.Class == Kls.Infantry) Assert.True(d.Cost[(int)Res.Food] > 0, d.Name); if (d.Class == Kls.Robot) { Assert.True(d.Cost[(int)Res.Chips] > 0, d.Name); Assert.True(d.Energy < 0, d.Name); } } }
+    [Fact] public void Humano_custa_comida_e_robo_custa_chips() { foreach (var k in Enum.GetValues<K>()) { var d = Defs.Of(k); if (!d.IsUnit) continue; if (d.Class == Kls.Infantry) Assert.True(d.Cost[(int)Res.Food] > 0, d.Name); if (d.Class == Kls.Robot) { Assert.True(d.Cost[(int)Res.Chips] > 0, d.Name); Assert.True(d.Energy < 0, d.Name); } } }
     [Fact] public void Armazem_aumenta_o_estoque() { var w = Vazio(); Roda(w, 11); int a = w.P[0].Store; w.Add(0, K.Depot, 10, 10); Roda(w, 11); Assert.Equal(a + 400, w.P[0].Store); w.P[0].Res[0] = 0; w.P[0].Add(Res.Food, 99999); Assert.Equal(a + 400, w.P[0].Res[0]); }
     [Fact] public void So_uma_fabrica_de_chips_por_nacao() { var w = Vazio(); Assert.True(w.CanPlace(0, K.ChipFab, 10, 10)); w.Add(0, K.ChipFab, 10, 10); Assert.False(w.CanPlace(0, K.ChipFab, 20, 10)); Assert.True(w.CanPlace(1, K.ChipFab, 20, 10)); }
     [Fact] public void Falta_de_energia_derruba_a_eficiencia() { var w = Vazio(); Roda(w, 11); Assert.Equal(100, w.P[0].Eff); for (int i = 0; i < 4; i++) w.Add(0, K.Laser, 10 + i * 3, 10); Roda(w, 11); Assert.True(w.P[0].Eff < 60); }
@@ -23,6 +23,61 @@ public class WorldTests
     }
     [Fact] public void Constroi_uma_casa() { var w = Vazio(); var u = w.Add(0, K.Worker, 8, 8); Roda(w, 400, new Command(0, Cmd.Place, u.Id, 10, 8, (int)K.House)); var b = w.Builds.Find(x => x.T == K.House)!; Assert.True(b.Done); Assert.Equal(940, w.P[0].Res[1] + (1000 - 940 - 60)); Assert.Equal(18, w.P[0].Cap); }
     [Fact] public void Patente_sobe_com_abates() { var w = Vazio(); var t = w.Add(0, K.Tank, 15, 15); for (int i = 0; i < 6; i++) w.Add(1, K.Worker, 17, 13 + i); int hp = w.MaxHp(t); Roda(w, 400, new Command(0, Cmd.March, t.Id, 18, 15)); Assert.True(t.Rank >= 2, $"{t.Kills}"); Assert.True(w.MaxHp(t) > hp); }
+    [Theory]
+    [InlineData(K.Truck)] [InlineData(K.Ferry)] [InlineData(K.Airliner)]
+    [InlineData(K.Shuttle)] [InlineData(K.HoverBus)] [InlineData(K.AirLift)]
+    [InlineData(K.SeaLift)] [InlineData(K.Apc)]
+    public void Transporte_entrega_e_sobe_de_nivel(K tipo)
+    {
+        var w = Vazio();
+        var t = w.Add(0, tipo, 12, 12);
+        var a = w.Add(0, K.Rifle, 13, 12);
+        var b = w.Add(0, K.Worker, 12, 13);
+        Assert.False(w.Fits(w.Add(1, K.Rifle, 13, 13), t));
+        Assert.Equal(tipo is K.SeaLift or K.Shuttle, w.Fits(w.Add(0,K.Tank,14,12),t));
+        Roda(w, 2, new(0, Cmd.Board,a.Id,t.Id), new(0, Cmd.Board,b.Id,t.Id));
+        Assert.Equal(2,t.Load);
+        Assert.Equal(0,t.Rank);
+        t.X += 10*World.Tile;
+        if(t.D.Layer==Layer.Water) w.Map.Water[t.Cy*w.Map.W+t.Cx]=true;
+        Roda(w,3,new Command(0,Cmd.Unload,t.Id,t.Cx,t.Cy));
+        Assert.Equal(0,t.Load);
+        Assert.Equal(0,a.Inside);
+        Assert.Equal(0,b.Inside);
+        Assert.Equal(1,t.Rank);
+        Assert.Equal(t.D.Hp*112/100,w.MaxHp(t));
+    }
+    [Fact] public void Frota_treinavel_e_limites()
+    {
+        foreach (var k in Enum.GetValues<K>())
+        {
+            var def=Defs.Of(k);
+            if(!def.IsUnit) continue;
+            Assert.Contains(k,Defs.TrainedAt(def.At));
+            if(def.Class is Kls.Air or Kls.Vehicle or Kls.Ship)
+                Assert.Equal("Nível 5/5",Defs.Rank(k,4));
+            Assert.True((int)k<Tech.Era);
+        }
+    }
+    [Theory]
+    [InlineData(0,0)]
+    [InlineData(6,4)]
+    public void Aviao_respeita_lotacao_e_distancia_para_promocao(int distancia, int patente)
+    {
+        var w=Vazio();
+        var t=w.Add(0,K.Airliner,12,12);
+        var comandos=new Command[17];
+        for(int i=0;i<comandos.Length;i++)
+            comandos[i]=new Command(0,Cmd.Board,w.Add(0,K.Rifle,13,12).Id,t.Id);
+        Roda(w,2,comandos);
+        Assert.Equal(16,t.Load);
+        t.X+=distancia*World.Tile;
+        Roda(w,3,new Command(0,Cmd.Unload,t.Id,t.Cx,t.Cy));
+        Assert.Equal(0,t.Load);
+        Assert.Equal(patente,t.Rank);
+        Assert.Equal(distancia==0 ? 0 : 16,t.Kills);
+        Assert.Equal(t.D.Hp*(100+12*patente)/100,w.MaxHp(t));
+    }
     [Fact] public void Transporte_embarca_e_desembarca() { var w = Vazio(); var h = w.Add(0, K.AirLift, 12, 12); var s = w.Add(0, K.Rifle, 13, 12); var t = w.Add(0, K.Tank, 14, 12); Roda(w, 30, new(0, Cmd.Board, s.Id, h.Id), new(0, Cmd.Board, t.Id, h.Id)); Assert.Equal(h.Id, s.Inside); Assert.Equal(0, t.Inside); Roda(w, 200, new Command(0, Cmd.Unload, h.Id, 25, 20)); Assert.Equal(0, s.Inside); Assert.InRange(s.Cx, 23, 27); }
     [Fact] public void Transporte_destruido_leva_a_carga() { var w = Vazio(); var h = w.Add(0, K.Apc, 12, 12); var s = w.Add(0, K.Rifle, 13, 12); Roda(w, 20, new Command(0, Cmd.Board, s.Id, h.Id)); h.Hp = 1; w.Add(1, K.Tank, 14, 12); Roda(w, 60); Assert.Null(w.Get(h.Id)); Assert.Null(w.Get(s.Id)); }
     [Fact] public void Usina_nuclear_destruida_explode() { var w = Vazio(); var n = w.Add(1, K.Nuclear, 15, 12); n.Amount = 1; n.Hp = 1; var perto = w.Add(1, K.Rifle, 20, 13); var c = w.Add(0, K.Artillery, 6, 13); Roda(w, 120, new Command(0, Cmd.Attack, c.Id, n.Id)); Assert.Null(w.Get(n.Id)); Assert.Null(w.Get(perto.Id)); }
@@ -49,9 +104,9 @@ public class RedeTests
         using var s = new Servidor(0) { IntervaloMs = 4 }; var c = new List<Cliente>(); for (int i = 0; i < 4; i++) { c.Add(new Cliente("127.0.0.1", s.PortaReal, $"P{i}", $"chave{i}")); await Espera(c[i], "SALA"); } using (var quinto = new Cliente("127.0.0.1", s.PortaReal, "P5", "x")) Assert.Contains("cheia", await Espera(quinto, "NAO"));
         foreach (var x in c) x.Mandar("PRONTO|1"); var p = new List<Partida>(); foreach (var x in c) p.Add(new Partida(await Espera(x, "COMECA"))); Assert.Equal([0, 1, 2, 3], p.Select(x => x.Me)); Assert.Equal(4, p[0].Nations.Distinct().Count());
         async Task Ate(int i, int t) { for (int k = 0; k < 4000 && p[i].W.Tick < t; k++) { while (p[i].W.Tick < t && c[i].Chegou.TryDequeue(out var l)) { Assert.False(l.StartsWith("DESSINC")); if (l[0] is 'T' or 'F' or 'V') p[i].Linha(l); if (p[i].W.Tick % 60 == 5) { var u = p[i].W.Units.Find(q => q.Owner == i); if (u != null) c[i].Ordens([new Command(0, Cmd.Move, u.Id, 50 + i, 20 + p[i].W.Tick % 9)]); } } await Task.Delay(2); } }
-        await Task.WhenAll(Enumerable.Range(0, 4).Select(i => Ate(i, 300))); Assert.Single(p.Select(x => x.W.Hash()).Distinct()); Assert.Contains(p[0].Historia, h => h.Contains("|3,") || h.Contains(";3,")); // a ordem de cada um chega com o lado certo
-        c[3].Dispose(); await Task.WhenAll(Enumerable.Range(0, 3).Select(i => Ate(i, 500))); Assert.Contains("F|3", p[0].Historia[..].Select(h => h[..3])); c[3] = new Cliente("127.0.0.1", s.PortaReal, "P3", "chave3"); p[3] = new Partida(await Espera(c[3], "COMECA")); Assert.Equal(3, p[3].Me);
-        await Task.WhenAll(Enumerable.Range(0, 4).Select(i => Ate(i, 900))); Assert.Single(p.Select(x => x.W.Hash()).Distinct()); foreach (var x in c) x.Dispose();
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(i => Task.Run(() => Ate(i, 600)))); Assert.Single(p.Select(x => x.W.Hash()).Distinct()); Assert.Contains(p[0].Historia, h => h.Contains("|3,") || h.Contains(";3,")); // a ordem de cada um chega com o lado certo
+        c[3].Dispose(); await Task.WhenAll(Enumerable.Range(0, 3).Select(i => Task.Run(() => Ate(i, 1000)))); Assert.Contains("F|3", p[0].Historia[..].Select(h => h[..3])); c[3] = new Cliente("127.0.0.1", s.PortaReal, "P3", "chave3"); p[3] = new Partida(await Espera(c[3], "COMECA")); Assert.Equal(3, p[3].Me);
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(i => Task.Run(() => Ate(i, 1400)))); Assert.Single(p.Select(x => x.W.Hash()).Distinct()); foreach (var x in c) x.Dispose();
     }
     [Fact] public async Task Lixo_na_rede_nao_derruba_o_servidor() { using var s = new Servidor(0) { IntervaloMs = 5 }; using var a = new Cliente("127.0.0.1", s.PortaReal, "A|;:", "k"); a.Mandar("O|1,2"); a.Mandar("NACAO"); a.Mandar("NACAO|999"); a.Mandar("PLANETA|-4"); a.Mandar(new string('z', 300000)); await Task.Delay(200); using var b = new Cliente("127.0.0.1", s.PortaReal, "B", "k2"); Assert.StartsWith("SALA|0", await Espera(b, "SALA")); }
     [Fact] public void OrdemDeLadoInexistenteNaoDerruba() { var w = MapGen.Create(1, [0, 1]); w.Step([new Command(-1, Cmd.Move, 1, 5, 5), new Command(99, Cmd.Move, 1, 5, 5)]); Assert.Equal(1, w.Tick); }

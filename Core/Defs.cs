@@ -8,7 +8,8 @@ namespace Cinzas.Core
     {
         Worker, Scout, Rifle, Rocket, Sniper, Medic, Commando, Tank, Artillery, Apc, Collector, Dog, Humanoid, HeavyBot, Spider, Siege, Gunship, Fighter, Drone, AirLift, Patrol, Destroyer, SeaLift,
         Hq, House, Depot, Farm, Barracks, Robotics, Factory, Airfield, Port, Lab, Refinery, ChipFab, OilRig, Wind, Solar, Thermal, Nuclear, Wall, Gate, Turret, AntiAir, Laser, Radar, Firewall, Cyber,
-        Tree, StoneMine, IronMine, GoldMine, SiliconMine, GraphiteMine, UraniumMine, OilSpring, Carcass, Deer, Boar, Wolf, City
+        Tree, StoneMine, IronMine, GoldMine, SiliconMine, GraphiteMine, UraniumMine, OilSpring, Carcass, Deer, Boar, Wolf, City,
+        Truck, Ferry, Airliner, Shuttle, Interceptor, HoverBus, HoverTank, Aurora, VectorBot, Atlas
     }
     /// Pesquisas entram na mesma fila das unidades, com código a partir de 100.
     public static class Tech { public const int Era = 100, Weapon = 101, Armor = 102, Gather = 103, Key = 104; public static readonly string[] Names = { "Avançar de era", "Armas melhores", "Blindagem melhor", "Coleta mais rápida", "Chave de invasão" }; }
@@ -18,7 +19,7 @@ namespace Cinzas.Core
         public K Id; public Kls Class; public Layer Layer; public string Name = "", Info = "", Weapon = "";
         public int Hp, Speed, Dmg, Range, Cool = 10, Sight = 7, Size = 1, Time, Era, Pop, Energy, Capacity, Splash, MinRange, Store, Max; public K At; public int[] Cost = new int[11];
         public int VsInf = 100, VsVeh = 100, VsAir, VsBld = 60; // porcentagem do dano por tipo de alvo; VsAir 0 = não alcança aeronaves
-        public bool IsUnit => Id <= K.SeaLift; public bool IsBuilding => Id >= K.Hq && Id <= K.Cyber; public bool IsNode => Id >= K.Tree && Id <= K.Carcass; public bool IsAnimal => Id >= K.Deer && Id <= K.Wolf; public bool IsWorker => Id == K.Worker || Id == K.Collector;
+        public bool IsUnit => Id <= K.SeaLift || Id >= K.Truck; public bool IsBuilding => Id >= K.Hq && Id <= K.Cyber; public bool IsNode => Id >= K.Tree && Id <= K.Carcass; public bool IsAnimal => Id >= K.Deer && Id <= K.Wolf; public bool IsWorker => Id == K.Worker || Id == K.Collector;
         public int Vs(Kls k) => k == Kls.Air ? VsAir : k == Kls.Building ? VsBld : k == Kls.Infantry || k == Kls.Animal ? VsInf : VsVeh;
     }
 
@@ -30,7 +31,7 @@ namespace Cinzas.Core
     /// Tabela única de unidades e construções. Mudar o equilíbrio do jogo é mudar números aqui.
     public static class Defs
     {
-        static readonly Def[] t = new Def[64];
+        static readonly Def[] t = new Def[(int)K.Atlas + 1];
         public static Def Of(K k) => t[(int)k];
         public static readonly string[] ResNames = { "Comida", "Madeira", "Pedra", "Ferro", "Ouro", "Silício", "Grafite", "Grafeno", "Petróleo", "Urânio", "Chips" };
         public static readonly string[] EraNames = { "Era da Sobrevivência", "Era da Indústria", "Era do Grafeno", "Era Nuclear" };
@@ -55,7 +56,8 @@ namespace Cinzas.Core
         };
         static readonly string[] human = { "Recruta", "Cabo", "Sargento", "Tenente", "Capitão" }, robot = { "Série I", "Série II", "Série III", "Série IV", "Série Ômega" };
         public static readonly int[] RankKills = { 0, 2, 5, 9, 15 };
-        public static string Rank(K k, int r) => (Of(k).Class == Kls.Robot || k == K.Drone ? robot : human)[r];
+        public static bool HasLevel(Def d) => d.IsUnit && d.Class is Kls.Vehicle or Kls.Ship or Kls.Air;
+        public static string Rank(K k, int r) => HasLevel(Of(k)) ? $"Nível {r+1}/5" : (Of(k).Class == Kls.Robot || k == K.Drone ? robot : human)[r];
         public static readonly int[][] EraCost = { C(food: 250, wood: 200, stone: 80), C(food: 300, iron: 260, gold: 180), C(food: 350, iron: 320, gold: 280, graphene: 70) };
         public static readonly int[] EraTime = { 350, 500, 650 };
         public static int[] TechCost(int tech, int level) => tech == Tech.Key ? C(gold: 150, graphene: 40, uranium: 15, chips: 40) : tech == Tech.Gather ? C(wood: 120 * (level + 1), gold: 90 * (level + 1)) : C(iron: 150 * (level + 1), gold: 110 * (level + 1), silicon: 70 * (level + 1));
@@ -68,13 +70,13 @@ namespace Cinzas.Core
         static void Nature(K k, string n, Kls c, int hp, string info, int size = 1, int speed = 0, int dmg = 0, int cool = 12) => t[(int)k] = new Def { Id = k, Class = c, Name = n, Info = info, Hp = hp, Size = size, Speed = speed, Dmg = dmg, Range = 1, Cool = cool, Sight = 0, VsBld = 0 };
 
         /// Nome da arma de cada um. O dano por tiro é Dmg; a pausa entre tiros é Cool, em décimos de segundo.
-        static void Arm() { foreach (var (k, n) in new[] { (K.Worker, "Ferramentas"), (K.Scout, "Pistola"), (K.Rifle, "Fuzil de assalto"), (K.Rocket, "Lança-foguetes de ombro"), (K.Sniper, "Rifle de precisão"), (K.Commando, "Carabina silenciada"), (K.Tank, "Canhão de 120 mm"), (K.Artillery, "Obuseiro de 155 mm"), (K.Apc, "Metralhadora 12,7 mm"), (K.Dog, "Garra hidráulica"), (K.Humanoid, "Fuzil de plasma"), (K.HeavyBot, "Canhões rotativos"), (K.Spider, "Canhões de plasma"), (K.Siege, "Canhão de trilho"), (K.Gunship, "Mísseis e canhão"), (K.Fighter, "Mísseis ar-ar"), (K.Drone, "Metralhadora leve"), (K.Patrol, "Canhão duplo de 30 mm"), (K.Destroyer, "Canhão naval duplo"), (K.Hq, "Torre de guarda"), (K.Turret, "Canhão duplo"), (K.AntiAir, "Mísseis antiaéreos"), (K.Laser, "Feixe de laser"), (K.Boar, "Presas"), (K.Wolf, "Mordida") }) t[(int)k].Weapon = n; }
+        static void Arm() { foreach (var (k, n) in new[] { (K.Worker, "Ferramentas"), (K.Scout, "Metralhadora leve"), (K.Rifle, "Fuzil de assalto"), (K.Rocket, "Lança-foguetes de ombro"), (K.Sniper, "Rifle de precisão"), (K.Commando, "Carabina silenciada"), (K.Tank, "Canhão de 120 mm"), (K.Artillery, "Obuseiro de 155 mm"), (K.Apc, "Metralhadora 12,7 mm"), (K.Dog, "Garra hidráulica"), (K.Humanoid, "Fuzil de plasma"), (K.HeavyBot, "Canhões rotativos"), (K.Spider, "Canhões de plasma"), (K.Siege, "Canhão de trilho"), (K.Gunship, "Mísseis e canhão"), (K.Fighter, "Mísseis ar-ar"), (K.Drone, "Metralhadora leve"), (K.Patrol, "Canhão duplo de 30 mm"), (K.Destroyer, "Canhão naval duplo"), (K.Hq, "Torre de guarda"), (K.Turret, "Canhão duplo"), (K.AntiAir, "Mísseis antiaéreos"), (K.Laser, "Feixe de laser"), (K.Boar, "Presas"), (K.Wolf, "Mordida") }) t[(int)k].Weapon = n; }
         static Defs()
         {
             const Kls I = Kls.Infantry, V = Kls.Vehicle, B = Kls.Robot, A = Kls.Air, S = Kls.Ship; const Layer G = Layer.Ground, W = Layer.Water, Y = Layer.Air;
             // humanos: comida
             Unit(K.Worker, "Operário", I, G, K.Hq, 0, 50, 135, 4, 2, 10, 90, C(food: 50), "Coleta, caça, constrói e conserta.", vb: 10, sight: 6);
-            Unit(K.Scout, "Batedor", V, G, K.Hq, 0, 70, 260, 5, 3, 10, 130, C(food: 50, iron: 20), "Moto muito rápida. Descobre o mapa.", vb: 10, sight: 11);
+            Unit(K.Scout, "Veículo explorador", V, G, K.Hq, 0, 70, 260, 5, 3, 10, 130, C(food: 50, iron: 20), "Rápido e com visão longa. Ilumina o mapa escuro.", vb: 10, sight: 11);
             Unit(K.Rifle, "Fuzileiro", I, G, K.Barracks, 0, 80, 140, 9, 5, 10, 130, C(food: 55, iron: 15), "Infantaria básica. Acerta aeronaves.", vi: 110, vv: 50, va: 80, vb: 55);
             Unit(K.Rocket, "Lança-foguetes", I, G, K.Barracks, 1, 85, 115, 30, 6, 26, 170, C(food: 60, iron: 30, oil: 10), "Forte contra veículos, robôs, aeronaves e prédios.", vi: 35, vv: 150, va: 130, vb: 140);
             Unit(K.Sniper, "Franco-atirador", I, G, K.Barracks, 2, 55, 130, 55, 9, 32, 200, C(food: 60, gold: 60, graphene: 10), "Alcance longo contra infantaria.", vi: 130, vv: 15, vb: 5, sight: 11);
@@ -131,9 +133,22 @@ namespace Cinzas.Core
             Nature(K.OilSpring, "Nascente de petróleo", N, 1, "Construa um poço de petróleo em cima.", 2); Nature(K.Carcass, "Carne", N, 1, "Dá comida.");
             Nature(K.Deer, "Cervo", Z, 30, "Manso. Dá 120 de carne.", 1, 110); Nature(K.Boar, "Javali mutante", Z, 140, "Revida quando atacado. Dá 320 de carne.", 1, 125, 9); Nature(K.Wolf, "Lobo mutante", Z, 75, "Ataca quem chega perto. Dá 60 de carne.", 1, 165, 8);
             Nature(K.City, "Cidade-prisão", N, 1, "Reféns das IAs rebeldes. Leve soldados até a cerca para libertar.", 4);
+            // A frota adicional mantém os identificadores das partidas antigas.
+            Unit(K.Truck, "Caminhão de passageiros", V, G, K.Factory, 1, 170, 185, 0, 0, 10, 140, C(iron: 65, oil: 22), "Leva até 10 passageiros por terra.", cap: 10, pop: 2);
+            Unit(K.Ferry, "Barco expresso", S, W, K.Port, 1, 185, 230, 0, 0, 10, 145, C(wood: 70, iron: 60, oil: 15), "Travessia rápida para 8 passageiros.", cap: 8, pop: 2);
+            Unit(K.Airliner, "Avião de transporte", A, Y, K.Airfield, 2, 230, 275, 0, 0, 10, 235, C(iron: 135, oil: 65), "Transporte aéreo para 16 passageiros.", cap: 16, pop: 3);
+            Unit(K.Shuttle, "Nave de transporte", A, Y, K.Airfield, 3, 355, 320, 0, 0, 10, 340, C(iron: 170, chips: 65, graphene: 55), "Transporte aéreo de tropas e blindados. 12 vagas.", cap: 12, pop: 3, energy: -3);
+            Unit(K.Interceptor, "Nave interceptora", A, Y, K.Airfield, 3, 235, 355, 35, 7, 14, 320, C(iron: 145, chips: 50, graphene: 65), "Intercepta aeronaves e protege os transportes.", va: 170, vb: 30, pop: 3, energy: -3);
+            Unit(K.HoverBus, "Transporte magnético", V, G, K.Factory, 2, 230, 240, 0, 0, 10, 240, C(iron: 100, chips: 20, graphene: 25), "Transporta 8 passageiros por terra.", cap: 8, pop: 2, energy: -1);
+            Unit(K.HoverTank, "Tanque magnético", V, G, K.Factory, 3, 350, 200, 50, 7, 19, 340, C(iron: 180, chips: 40, graphene: 60), "Blindado móvel de canhões duplos.", vv: 130, pop: 3, energy: -3);
+            Unit(K.Aurora, "Ciborgue Aurora", B, G, K.Robotics, 2, 165, 185, 22, 6, 14, 230, C(food: 40, iron: 65, chips: 24), "Infantaria cibernética de escolta.", va: 60, energy: -1);
+            Unit(K.VectorBot, "Ciborgue Vetor", B, G, K.Robotics, 2, 135, 210, 28, 7, 20, 250, C(food: 40, iron: 65, chips: 28), "Reconhecimento de longo alcance.", sight: 12, energy: -1);
+            Unit(K.Atlas, "Bípede Atlas", B, G, K.Robotics, 3, 520, 95, 64, 6, 24, 420, C(iron: 250, chips: 65, graphene: 70), "Bípede pesado para romper defesas.", vb: 145, pop: 4, energy: -5);
             Arm();
+            foreach (var k in new[]{K.Aurora,K.VectorBot}) Of(k).Weapon="Fuzil de plasma";
+            foreach (var k in new[]{K.Atlas,K.HoverTank,K.Interceptor}) Of(k).Weapon="Canhões duplos";
         }
         public static Res ResOf(K k) => k switch { K.Tree => Res.Wood, K.StoneMine => Res.Stone, K.IronMine => Res.Iron, K.GoldMine => Res.Gold, K.SiliconMine => Res.Silicon, K.GraphiteMine => Res.Graphite, K.UraniumMine => Res.Uranium, _ => Res.Food };
-        public static IEnumerable<K> TrainedAt(K b) { for (var k = K.Worker; k <= K.SeaLift; k++) if (Of(k).At == b) yield return k; }
+        public static IEnumerable<K> TrainedAt(K b) { for (var k = K.Worker; k <= K.Atlas; k++) if (Of(k).IsUnit && Of(k).At == b) yield return k; }
     }
 }

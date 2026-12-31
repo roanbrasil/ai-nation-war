@@ -13,13 +13,15 @@ namespace Cinzas.Core
     public sealed class Partida
     {
         public readonly World W; public readonly int Me; public readonly int[] Nations; public readonly string Inicio; public readonly List<string> Historia = new List<string>(); readonly Bot?[] bots; readonly uint seed; readonly int level;
-        /// COMECA|semente|planeta|nível|nações|humanos|eu
+        /// COMECA3|semente|planeta|nível|nações|humanos|eu
         public Partida(string linha)
         {
             var a = linha.Split('|'); Inicio = linha; seed = uint.Parse(a[1]); level = int.Parse(a[3]); Nations = a[4].Split(',').Select(int.Parse).ToArray(); int humans = int.Parse(a[5]); Me = int.Parse(a[6]);
             W = MapGen.Create(seed, Nations, int.Parse(a[2])); bots = new Bot?[Nations.Length]; for (int i = humans; i < bots.Length; i++) bots[i] = new Bot(i, seed, level);
         }
-        public static string Comeco(uint seed, int planet, int level, int[] nations, int humans, int me) => $"COMECA|{seed}|{planet}|{level}|{string.Join(",", nations)}|{humans}|{me}";
+        /// Muda junto com o mapa ou as regras: partidas salvas antes disso não abrem, em vez de abrir erradas.
+        public const string Marca = "COMECA3";
+        public static string Comeco(uint seed, int planet, int level, int[] nations, int humans, int me) => $"{Marca}|{seed}|{planet}|{level}|{string.Join(",", nations)}|{humans}|{me}";
         public static string Texto(IEnumerable<Command> c) => string.Join(";", c.Select(x => $"{x.Side},{(int)x.Type},{x.Unit},{x.A},{x.B},{x.C}"));
         public static List<Command> Ler(string s)
         {
@@ -35,7 +37,7 @@ namespace Cinzas.Core
         public string Salvar() => Inicio + "\n" + string.Join("\n", Historia) + $"\nFIM|{W.Tick}\n";
         public static Partida Carregar(string texto)
         {
-            var l = texto.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries); var p = new Partida(l[0]); int i = 1; int end = int.Parse(l[^1].Split('|')[1]); var none = new List<Command>();
+            var l = texto.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries); if (!l[0].StartsWith(Marca + "|")) throw new InvalidDataException("partida salva em outra versão do mapa"); var p = new Partida(l[0]); int i = 1; int end = int.Parse(l[^1].Split('|')[1]); var none = new List<Command>();
             while (p.W.Tick < end) { while (i < l.Length - 1 && l[i][0] != 'T' && int.Parse(l[i].Split('|')[2]) == p.W.Tick) p.Linha(l[i++]); if (i < l.Length - 1 && l[i][0] == 'T' && int.Parse(l[i].Split('|')[1]) == p.W.Tick) p.Linha(l[i++]); else { none.Clear(); p.Tick(none); } } return p;
         }
     }
@@ -43,7 +45,7 @@ namespace Cinzas.Core
     /// Servidor de uma sala para até 4 pessoas. Só repassa ordens em ordem; as regras rodam igual em cada máquina.
     public sealed class Servidor : IDisposable
     {
-        public const int Porta = 7777, Max = 4; public const string Versao = "2";
+        public const int Porta = 7777, Max = 4; public const string Versao = "3";
         sealed class C { public TcpClient T = null!; public NetworkStream S = null!; public string Nome = "", Chave = ""; public int Nacao, Lado = -1; public bool Pronto, Vivo = true; public readonly ConcurrentQueue<string> Entra = new ConcurrentQueue<string>(); public readonly BlockingCollection<byte[]> Sai = new BlockingCollection<byte[]>(20000); }
         readonly TcpListener l; readonly List<C> cs = new List<C>(); readonly object trava = new object(); volatile bool fim; readonly Action<string> log; int planeta, bots, nivel = 1; bool jogando; int tick; readonly List<string> hist = new List<string>(); readonly string?[] donos = new string?[Max]; string comeco = ""; readonly Dictionary<int, string> hashes = new Dictionary<int, string>(); int vazio;
         public int PortaReal => ((IPEndPoint)l.LocalEndpoint).Port;

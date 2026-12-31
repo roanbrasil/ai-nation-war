@@ -8,7 +8,7 @@ namespace Cinzas.Core
     {
         readonly int me, peace, level; readonly Rng rng; int wave = 8, lastWave = 0; int target = -1; readonly List<Command> o = new List<Command>();
         /// level 0 fácil, 1 normal, 2 difícil
-        public Bot(int side, uint seed, int level = 1) { me = side; this.level = level; peace = level == 0 ? 6000 : level == 1 ? 3000 : 1800; rng = new Rng(seed + (uint)side * 977); wave = 6 + rng.Next(4); }
+        public Bot(int side, uint seed, int level = 1) { me = side; this.level = level; peace = level == 0 ? 9000 : level == 1 ? 6000 : 3600; rng = new Rng(seed + (uint)side * 977); wave = 6 + rng.Next(4); }
         World w = null!; Player p = null!; Entity hq = null!; readonly int[] saved = new int[11];
         int army0; int Have(K k) { int n = 0; foreach (var b in w.Builds) if (b.Owner == me && b.T == k) n++; return n; }
 

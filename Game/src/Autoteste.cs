@@ -9,8 +9,22 @@ public partial class Autoteste : Node
     void Foto(string f) { GetViewport().GetTexture().GetImage().SavePng(f); GD.Print($"foto {f} tick {J.P?.W.Tick}"); }
     async Task Rodar()
     {
-        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "bases": await Bases(a[1]); break; case "passo": await PassoLado(a); break; case "combate": await Combate(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
+        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "catalogo": Catalogo(); break; case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "bases": await Bases(a[1]); break; case "passo": await PassoLado(a); break; case "combate": await Combate(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
         GD.Print("FIM"); GetTree().Quit(falhas > 0 ? 1 : 0);
+    }
+    void Catalogo()
+    {
+        var w = MapGen.Create(1, [0,6]);
+        foreach (var k in Enum.GetValues<K>().Where(k => k >= K.Truck))
+        {
+            var e = w.Add(0,k,20,20);
+            var v = Visao.Criar(w,e,this);
+            if (Kit.Ico(v.Modelo) == null || v.FindChildren("*","MeshInstance3D",true,false).Count < 2)
+                throw new InvalidOperationException($"Modelo incompleto: {k}");
+            v.Atualizar(.1f,1,null);
+            GD.Print($"Modelo OK {k}");
+            v.QueueFree();
+        }
     }
     async Task Fotos(string[] a)
     {
@@ -40,6 +54,9 @@ public partial class Autoteste : Node
             async Task Tira(string n, Vector3 q) { cam.LookAtFromPosition(q + new Vector3(dist * .25f, alto, dist), q + new Vector3(0, alto * .28f, 0), Vector3.Up); cam.Fov = fov; cam.MakeCurrent(); J.Cam.Alvo = new(q.X, q.Z); await Quadros(4); Foto($"{a[1]}/{nome}-{n}.png"); }
             J.Rodando = false; await Quadros(6); await Tira("parado", c); J.Rodando = true; foreach (var e in l) J.Fila.Add(new(e.Owner, Cmd.Move, e.Id, e.Cx, e.Cy + 7)); double t0 = Time.GetTicksMsec(); while (Time.GetTicksMsec() - t0 < 1500) await Quadros(1); var vs = l.Where(e => J.V.ContainsKey(e.Id)).Select(e => J.V[e.Id].Position).ToList(); var m = vs.Aggregate((p, q) => p + q) / vs.Count; await Tira("andando", m with { Y = 0 }); foreach (var e in l) if (w.Get(e.Id) != null) { e.X = 5000; e.Y = 5000; e.Hp = 0; }
         }
+        await Grupo("ciborgues", [K.Aurora, K.Atlas, K.VectorBot], 30, 66, 2, 11, 4, 42);
+        await Grupo("frota", [K.Truck, K.HoverBus, K.HoverTank, K.Ferry], 28, 72, 3, 22, 9, 42);
+        await Grupo("naves", [K.Airliner, K.Shuttle, K.Interceptor], 28, 78, 5, 30, 17, 44);
         var bi = new[] { K.Worker, K.Rifle, K.Rocket, K.Sniper, K.Medic, K.Commando, K.Humanoid, K.HeavyBot, K.Dog, K.Scout }; int cx = w.Map.W / 2; await Grupo("robos", [K.Humanoid, K.Humanoid, K.Humanoid, K.HeavyBot, K.Dog], 30, 66, 1, 7.5f, 3.2f, 40, 1); await Grupo("povo", [K.Worker, K.Rifle, K.Sniper, K.Medic, K.Rocket], 30, 66, 1, 7f, 3f, 38); await Grupo("bichos", [K.Deer, K.Deer, K.Wolf, K.Boar], 30, 66, 1, 7.5f, 3.2f, 38, -1); await Grupo("gente", bi, 30, 66, 1, 9.5f, 4.2f, 38); await Grupo("carros", [K.Tank, K.Artillery, K.Apc, K.Spider, K.Siege], 28, 72, 3, 21, 9, 42); await Grupo("ar", [K.Gunship, K.Fighter, K.AirLift, K.Drone, K.Collector], 28, 78, 3, 24, 13, 42); int by = cx; while (w.Map.Pass(cx, by, Layer.Water, 0)) by--; await Grupo("mar", [K.Patrol, K.Destroyer, K.SeaLift], cx - 5, cx + 8, 4, 22, 8, 42);
     }
     /// Uma base de cada nação, para ver cores e bandeiras.
@@ -89,7 +106,7 @@ public partial class Autoteste : Node
     {
         J.Local(0, 0, 1, 0, 7); J.Velocidade = 6; await Ticks(3); var w = J.W; var eu = w.Units.Where(u => u.Owner == 0).ToList(); Ok(eu.Count == 3, "começa com três"); Ok(J.Meu.Vis.Count(v => v > 0) < w.Map.W * w.Map.H / 8, "o resto do mapa está escuro"); Ok(J.V.Values.Where(v => v.E.Owner == 1).All(v => !v.Visible), "o inimigo não aparece");
         var op = eu.First(u => u.T == K.Worker); await Foco(op); await Clique(Tela(op)); Ok(J.Sel.Count == 1 && J.Sel[0] == op.Id, "clique escolhe o operário"); var arv = w.Nodes.Where(n => n.T == K.Tree && w.See(0, n.Cx, n.Cy) > 0).MinBy(n => World.Dist2(n, op))!; await Foco(arv); await Clique(Tela(arv), MouseButton.Right); await Ticks(2); Ok(op.Order == Order.Gather && w.Get(op.Target)?.T == K.Tree, $"botão direito na árvore manda coletar ({op.Order} {w.Get(op.Target)?.T})");
-        int mad = J.Meu.Res[1]; await Ticks(400); Ok(J.Meu.Res[1] > mad, "a madeira chega à base"); await Tecla(Key.H); await Ticks(2); Ok(J.Selecao.First().T == K.Hq, "H escolhe a base"); int com = J.Meu.Res[0]; await Quadros(12); await Tecla(Key.Q); await Ticks(3); Ok(J.Base!.Queue.Count == 1 && J.Meu.Res[0] == com - 50, "Q treina operário e cobra comida"); await Ticks(130); Ok(w.Units.Count(u => u.Owner == 0 && u.T == K.Worker) == 3, "o operário nasce");
+        int mad = J.Meu.Res[1]; await Ticks(400); Ok(J.Meu.Res[1] > mad, "a madeira chega à base"); await Tecla(Key.H); await Ticks(2); Ok(J.Selecao.First().T == K.Hq, "H escolhe a base"); int com = J.Meu.Res[0]; await Quadros(12); await Tecla(Key.Q); await Ticks(3); Ok(J.Base!.Queue.Count == 1 && J.Meu.Res[0] == com - 50, "Q treina operário e cobra comida"); await Ticks(130); Ok(w.Units.Count(u => u.Owner == 0 && u.T == K.Worker) == 2, "o operário nasce");
         Rico(); J.Escolher([op.Id], false); await Quadros(12); await Tecla(Key.Q); await Quadros(12); Ok(J.Hud.Pagina == 1, "Q abre o menu Economia"); await Tecla(Key.Q); Ok(J.Modo == Modo.Construir && J.Construcao == K.House, "Q de novo prepara o alojamento"); await Foco(J.Base!, 40); Vector2 ponto = default; for (int r = 5; r < 12 && ponto == default; r++) for (int d = 0; d < 8; d++) { var q = new Vector2I(J.Base!.Cx + (int)(r * Math.Cos(d * .785)), J.Base.Cy + (int)(r * Math.Sin(d * .785))); if (w.CanPlace(0, K.House, q.X, q.Y)) { ponto = J.Cam.UnprojectPosition(new((q.X + 1) * 3, 0, (q.Y + 1) * 3)); break; } } await Clique(ponto); await Ticks(3); var casa = w.Builds.Find(b => b.T == K.House); Ok(casa != null, "clique constrói"); Ok(op.Order == Order.Build, "o operário vai construir"); int cap = J.Meu.Cap; await Ticks(420); Ok(casa!.Done && J.Meu.Cap == cap + 8, "a casa fica pronta e aumenta o limite");
         J.Escolher([op.Id], false); await Quadros(2); J.Preparar(K.Wall); await Foco(J.Base!, 45); var a = J.Cam.UnprojectPosition(new((J.Base!.Cx + 6) * 3, 0, (J.Base.Cy - 7) * 3)); var b2 = J.Cam.UnprojectPosition(new((J.Base.Cx + 12) * 3, 0, (J.Base.Cy - 7) * 3)); Input.WarpMouse(a); await Quadros(1); Mouse(a, MouseButton.Left, true); Input.WarpMouse(b2); await Quadros(2); Mouse(b2, MouseButton.Left, false); await Ticks(3); Ok(w.Builds.Count(b => b.T == K.Wall) >= 3, $"arrastar faz uma linha de muro ({w.Builds.Count(b => b.T == K.Wall)})");
         Rico(); J.Meu.Era = 3; var ini = w.Units.First(u => u.Owner == 1 && u.D.IsWorker); var lab = w.Add(0, K.Cyber, J.Base.Cx - 8, J.Base.Cy - 9); J.Meu.Keys = 3; var alvo = w.Add(1, K.Tank, J.Base.Cx + 5, J.Base.Cy + 4); alvo.Hp = 99999; await Ticks(6); J.Escolher([lab.Id], false); await Quadros(12); await Tecla(Key.W); Ok(J.Modo == Modo.Invadir, "W no AI Security liga a mira de invasão"); for (int i = 0; i < 3 && alvo.Owner == 1; i++) { J.Modo = Modo.Invadir; await Foco(alvo, 25); await Clique(Tela(alvo)); await Ticks(3); } Ok(alvo.Owner == 0 && J.Meu.Hacked[1] == 1, "a invasão toma o tanque inimigo"); alvo.Hp = 360;
