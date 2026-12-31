@@ -52,6 +52,8 @@ A frota inclui caminhão, barco, avião, nave e transporte por levitação, alé
 
 Veículos terrestres, aeronaves e embarcações têm cinco níveis, com promoções em 2, 5, 9 e 15 pontos. Em combate, a pontuação depende da população da unidade derrotada. Transportes ganham pontos pelo peso desembarcado a pelo menos seis casas do embarque. Cada promoção acrescenta 12% da vida e do dano básicos.
 
+Transporte magnético, tanque magnético, barco expresso, avião, nave de transporte e interceptora são feitos em `Art/frota_hd.py`: `blender -b --factory-startup -P Art/frota_hd.py -- [nomes]` (rodar depois de `modelos.py`, que ainda gera as versões antigas). A torre do tanque magnético mira no alvo e as hélices da nave giram. Conferir: `PLACA=1 ./foto.sh 1280x720 frota:<pasta>`.
+
 Para gerar as 12 poses de referência, execute na raiz do projeto com Blender disponível no PATH.
 
 ```sh

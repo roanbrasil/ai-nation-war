@@ -9,7 +9,7 @@ public partial class Autoteste : Node
     void Foto(string f) { GetViewport().GetTexture().GetImage().SavePng(f); GD.Print($"foto {f} tick {J.P?.W.Tick}"); }
     async Task Rodar()
     {
-        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "catalogo": Catalogo(); break; case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "bases": await Bases(a[1]); break; case "passo": await PassoLado(a); break; case "combate": await Combate(a[1]); break; case "conserto": await Conserto(a[1]); break; case "vida": await Vida(a[1]); break; case "defesa": await Defesa(a[1]); break; case "eras": await Eras(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
+        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "catalogo": Catalogo(); break; case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "bases": await Bases(a[1]); break; case "passo": await PassoLado(a); break; case "combate": await Combate(a[1]); break; case "conserto": await Conserto(a[1]); break; case "vida": await Vida(a[1]); break; case "frota": await Frota(a[1]); break; case "defesa": await Defesa(a[1]); break; case "eras": await Eras(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
         GD.Print("FIM"); GetTree().Quit(falhas > 0 ? 1 : 0);
     }
     void Catalogo()
@@ -109,6 +109,18 @@ public partial class Autoteste : Node
         var poco = Por(K.OilRig, 6, 13); Rico(); await Ticks(5); J.Fila.Add(new(0, Cmd.Train, robo.Id, (int)K.Humanoid)); J.Fila.Add(new(0, Cmd.Train, fab.Id, (int)K.Tank)); await Ticks(45); J.Cam.Alvo = J.V[robo.Id].Pos; J.Cam.Zoom = 60; J.Cam.Pular(); await Quadros(30);
         Ok(J.V[termica.Id].Soprando, "termelétrica com óleo solta fumaça"); Ok(robo.Queue.Count > 0 && J.V[robo.Id].Soprando, "robótica produzindo solda"); Ok(J.V[robo.Id].Gesto != g0, "braços trabalham"); Ok(fab.Queue.Count > 0 && J.V[fab.Id].Soprando, "fábrica produzindo solda"); Ok(J.V[poco.Id].Soprando, "poço com chama de alívio");
         await Olhar(refino, 62, "vida1"); await Olhar(robo, 26, "vida2"); await Olhar(termica, 32, "vida3"); await Olhar(poco, 30, "vida4"); await Olhar(fab, 24, "vida5"); await Olhar(w.Builds.First(q => q.T == K.Cyber && q.Owner == 0), 26, "vida6");
+    }
+    /// Frota magnética, naves e barco na câmera do jogo: torre que mira, hélices que giram, casco na água.
+    async Task Frota(string pasta)
+    {
+        J.Abrir(new Partida(Partida.Comeco(1, 0, 0, [0, 2], 0, 0))); J.Nev.Ligada = false; J.Hud.EmJogo(); J.Cam.Livre = false; var w = J.W; int m = w.Map.W / 2, x = 0, y = 0, melhor = -1;
+        for (int j = 20; j < w.Map.H - 20; j++) for (int i = 20; i < w.Map.W - 20; i++) { int livre = 0; for (int r = 0; r <= 9; r++) for (int d = -4; d <= 4; d++) if (w.Map.Free(i + r, j + d) && !w.Map.Water[(j + d) * w.Map.W + i + r]) livre++; if (livre > melhor) { melhor = livre; x = i; y = j; } }
+        var th = w.Add(0, K.HoverTank, x + 1, y); var bus = w.Add(0, K.HoverBus, x, y + 3); var nave = w.Add(0, K.Shuttle, x + 1, y - 3); var cac = w.Add(0, K.Interceptor, x + 5, y - 3); J.Adiantar(w.Tick + 1); J.Rodando = true; await Quadros(6);
+        async Task Olhar(Entity e, float z, string f) { J.Cam.Alvo = J.V[e.Id].Pos; J.Cam.Zoom = z; J.Cam.Pular(); await Quadros(6); Foto($"{pasta}/{f}.png"); }
+        Node3D Peca(Entity e, string n) => (Node3D)J.V[e.Id].FindChildren("*", "MeshInstance3D", true, false).First(q => q is MeshInstance3D g && g.Mesh == Kit.Part(J.V[e.Id].Modelo, n));
+        var helice = Peca(nave, "rotor"); float h0 = helice.Rotation.Y; await Quadros(5); Ok(helice.Rotation.Y != h0, "hélices da nave giram"); await Olhar(bus, 18, "onibus"); await Olhar(nave, 26, "nave"); await Olhar(cac, 26, "interceptora");
+        var ini = w.Add(1, K.Tank, x + 7, y + 1); int vida = ini.Hp; J.Fila.Add(new(0, Cmd.Attack, th.Id, ini.Id)); var torre = Peca(th, "arma"); var t0 = Time.GetTicksMsec(); while (Time.GetTicksMsec() - t0 < 12000 && ini.Hp == vida) await Quadros(1); await Quadros(4); var frente = torre.GlobalBasis.Z; var rumo = (J.V[ini.Id].GlobalPosition - J.V[th.Id].GlobalPosition) with { Y = 0 }; Ok(ini.Hp < vida, "tanque magnético acerta o alvo"); Ok((frente with { Y = 0 }).Normalized().Dot(rumo.Normalized()) > .9f, "a torre aponta para o alvo"); await Olhar(th, 18, "tanque");
+        int by = m; while (w.Map.Pass(m, by, Layer.Water, 0)) by--; var barco = w.Add(0, K.Ferry, m - 2, m + 8); await Quadros(20); J.Fila.Add(new(0, Cmd.Move, barco.Id, m + 5, m + 8)); await Ticks(12); await Olhar(barco, 18, "barco");
     }
     /// Energia e defesa de perto: painéis, eólica, firewall e uma linha de muro com quina, ponta e portão.
     async Task Defesa(string pasta)

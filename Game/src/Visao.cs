@@ -101,8 +101,8 @@ public partial class Visao : Node3D
             case K.Truck: Carro(-1, 0, [2.88f, 1.26f, -1.07f, -2.74f], 1.31f, .68f, 2.8f, 3.4f); break;
             case K.Ferry: Navio(-1,0,1,3.3f,2.7f); break;
             case K.Airliner: Voa(12,1,4.5f,3.1f,[]); break;
-            case K.Shuttle or K.Interceptor: Voa(10,1,3.7f,3.1f,[]); break;
-            case K.HoverBus or K.HoverTank: Carro(-1,0,[],0,1,2.5f,2.5f); break;
+            case K.Shuttle: Voa(10, 1, 3.7f, 3.1f, [(2.62f, .1f, 1.95f), (-2.62f, .1f, 1.95f), (2.62f, .1f, -1.95f), (-2.62f, .1f, -1.95f)]); break; case K.Interceptor: Voa(10, 1, 3.7f, 3.1f, []); break;
+            case K.HoverBus: Carro(-1, 0, [], 0, 1, 2.5f, 2.9f); break; case K.HoverTank: Carro(1.32f, -.25f, [], 0, 1, 2.5f, 2.5f); break;
             case K.Aurora or K.VectorBot: Gente(1.45f); break;
             case K.Atlas: Gente(2.65f); break;
             default: Construcao(); break;
@@ -270,8 +270,8 @@ public partial class Visao : Node3D
     public Vector3 Topo => Position + Vector3.Up * ((Voo > 0 ? Voo + 1 : 0) + AlturaTotal);
     public Vector3 Boca()
     {
-        int l = (int)(tempo * 7) % 2 == 0 ? 1 : -1; if (tipo == 'v') return miolo!.ToGlobal(new(E.T == K.Drone ? 0 : 1.2f * l, -.25f, .9f)); if (mao != null) return mao.ToGlobal(E.T switch { K.Rocket => new(0, .1f, .72f), K.Sniper => new(0, .045f, 1.14f), _ => new(0, .045f, .73f) }); if (tita) return ToGlobal(ante[l > 0 ? 1 : 0] * new Vector3(0, .74f, 0)); if (arma == null) return tipo is 'g' or 'b' ? corpo!.ToGlobal(new(0, .2f, .6f)) : Centro;
-        return arma.ToGlobal(E.T switch { K.Tank => new(0, .48f, 4), K.Artillery => new(0, 1.05f, 3.45f), K.Apc => new(0, .38f, 1.5f), K.Spider => new(.86f * l, .2f, 1.35f), K.Siege => new(0, .94f, 4), K.Patrol => new(.14f * l, .45f, 1.3f), K.Destroyer => new(.25f * l, .85f, 2.9f), K.Turret => new(.22f * l, .66f, 1.9f), K.AntiAir => new(.95f * l, 1.4f, 1.1f), K.Laser => new(0, .8f, 2.4f), _ => new(0, .5f, 1) });
+        int l = (int)(tempo * 7) % 2 == 0 ? 1 : -1; if (tipo == 'v') return miolo!.ToGlobal(E.T == K.Interceptor ? new(1.45f * l, -.1f, 2.5f) : new(E.T == K.Drone ? 0 : 1.2f * l, -.25f, .9f)); if (mao != null) return mao.ToGlobal(E.T switch { K.Rocket => new(0, .1f, .72f), K.Sniper => new(0, .045f, 1.14f), _ => new(0, .045f, .73f) }); if (tita) return ToGlobal(ante[l > 0 ? 1 : 0] * new Vector3(0, .74f, 0)); if (arma == null) return tipo is 'g' or 'b' ? corpo!.ToGlobal(new(0, .2f, .6f)) : Centro;
+        return arma.ToGlobal(E.T switch { K.Tank => new(0, .48f, 4), K.HoverTank => new(.42f * l, .36f, 3.2f), K.Artillery => new(0, 1.05f, 3.45f), K.Apc => new(0, .38f, 1.5f), K.Spider => new(.86f * l, .2f, 1.35f), K.Siege => new(0, .94f, 4), K.Patrol => new(.14f * l, .45f, 1.3f), K.Destroyer => new(.25f * l, .85f, 2.9f), K.Turret => new(.22f * l, .66f, 1.9f), K.AntiAir => new(.95f * l, 1.4f, 1.1f), K.Laser => new(0, .8f, 2.4f), _ => new(0, .5f, 1) });
     }
     int hpAntes = -1; /// Quanto de vida mudou desde o último tick (negativo = dano).
     public int Mudou() { int h = Math.Max(0, E.Hp), q = hpAntes < 0 || !E.Done ? 0 : h - hpAntes; hpAntes = h; return q; } public int Restava => Math.Max(0, hpAntes);
@@ -297,7 +297,7 @@ public partial class Visao : Node3D
         {
             case 'g': Andar(d.Length(), vel, alvo != null, dt); break;
             case 'b': Trotar(d.Length(), vel, dt); break;
-            case 'c': if (passo > .5f && Visible && Fx != null && (poFase += dt) > .22f) { poFase = 0; Fx.Poeira(GlobalPosition - GlobalBasis.Z * Raio * .8f, E.T == K.Scout ? .35f : .6f); } foreach (var r in rodas) r.Rotation = new(anda / comp / esc, 0, 0); corpo!.Position = new(0, Mathf.Sin(tempo * 31 + E.Id) * (passo < .1f ? .0025f : .006f) + Mathf.Sin(anda * 1.1f) * .02f * passo, 0); corpo.Rotation = new(-recuo * recuo * (E.T is K.Tank or K.Artillery ? .06f : .02f) + Mathf.Sin(anda * 1.3f) * .014f * passo, 0, E.T == K.Scout ? inclina * .05f : Mathf.Sin(anda * .9f + 1) * .016f * passo + inclina * .02f); break; // motor vibra, suspensão balança
+            case 'c': if (passo > .5f && Visible && Fx != null && (poFase += dt) > .22f) { poFase = 0; Fx.Poeira(GlobalPosition - GlobalBasis.Z * Raio * .8f, E.T == K.Scout ? .35f : .6f); } foreach (var r in rodas) r.Rotation = new(anda / comp / esc, 0, 0); corpo!.Position = new(0, Mathf.Sin(tempo * 31 + E.Id) * (passo < .1f ? .0025f : .006f) + Mathf.Sin(anda * 1.1f) * .02f * passo, 0); corpo.Rotation = new(-recuo * recuo * (E.T is K.Tank or K.Artillery ? .06f : .02f) + Mathf.Sin(anda * 1.3f) * .014f * passo, 0, E.T == K.Scout ? inclina * .05f : Mathf.Sin(anda * .9f + 1) * .016f * passo + inclina * .02f); if (E.T is K.HoverBus or K.HoverTank) corpo.Position = new(0, .1f + Mathf.Sin(tempo * 1.7f + E.Id) * .06f, 0); break; // motor vibra, suspensão balança
             case 'n': corpo!.Rotation = new(-passo * .035f + Mathf.Sin(tempo * .9f + E.Id) * (.014f + .012f * passo), 0, Mathf.Sin(tempo * .6f + E.Id * 2) * .028f + inclina * .06f); rastro?.SetInstanceShaderParameter("forca", passo); break;
             case 'v':
             {
