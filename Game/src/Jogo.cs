@@ -1,7 +1,7 @@
 using Godot; using Cinzas.Core;
 namespace Cinzas;
 using K = Cinzas.Core.K;
-public enum Modo { Nada, Construir, Atacar, Invadir, Descer }
+public enum Modo { Nada, Construir, Atacar, Invadir, Descer, Reparar }
 /// Liga as regras à tela: relógio, rede, seleção e ordens por mouse, teclado ou toque.
 public partial class Jogo : Node3D
 {
@@ -164,8 +164,8 @@ public partial class Jogo : Node3D
         {
             Cmd? c = null; if (t != null)
             {
-                if (t.Owner == Eu && W.Fits(e, t)) { c = Cmd.Board; cor = new(.5f, .8f, 1); }
-                else if (e.D.IsWorker && t.Owner == Eu && t.D.IsBuilding && (!t.Done || t.Hp < t.D.Hp)) { c = Cmd.Work; cor = new(1, .8f, .3f); }
+                if (World.Mends(e, t) && W.Hurt(t)) { c = Cmd.Work; cor = new(.35f, 1, .5f); } // vem antes de embarcar: transporte danificado é consertado
+                else if (t.Owner == Eu && W.Fits(e, t)) { c = Cmd.Board; cor = new(.5f, .8f, 1); }
                 else if (e.D.IsWorker && (t.D.IsNode && t.T != K.OilSpring || t.T == K.Farm && t.Owner == Eu || t.D.IsAnimal && e.D.Dmg > 0)) { c = Cmd.Gather; cor = new(1, .8f, .35f); }
                 else if (t.T == K.City && t.Amount > 0 && e.D.Layer == Layer.Ground) { c = Cmd.Rescue; cor = new(.3f, 1, .5f); }
                 else if ((t.D.IsAnimal || t.Owner >= 0 && t.Owner != Eu) && W.CanHit(e, t)) { c = Cmd.Attack; cor = new(1, .25f, .15f); }
@@ -190,6 +190,11 @@ public partial class Jogo : Node3D
     void Mirar(Vector2 tela)
     {
         var g = NoChao(tela); var t = SobMouse(tela); if (Modo == Modo.Invadir) { if (t == null || t.Owner < 0 || t.Owner == Eu) { Hud.Aviso("Escolha uma máquina ou base inimiga", true); return; } if (!W.Hackable(Eu, t)) { Hud.Aviso(t.D.Class == Kls.Infantry ? "Humanos não podem ser invadidos" : t.T == K.Hq ? "O centro de comando não pode ser invadido" : W.P[Eu].Hacked[t.Owner] + World.HackPoints(t) > World.HackLimit ? "Limite atingido: 10 máquinas ou 2 bases por inimigo" : "Este alvo não pode ser invadido", true); return; } Fila.Add(new(Eu, Cmd.Hack, 0, t.Id)); Cancelar(); return; }
+        if (Modo == Modo.Reparar)
+        {
+            var l = t == null ? [] : Minhas.Where(e => World.Mends(e, t)).ToList(); if (l.Count == 0) { Hud.Aviso(Minhas.Any(e => e.D.IsWorker) ? "Escolha um prédio, veículo, robô, aeronave ou navio seu" : "Escolha um soldado ou operário seu", true); return; }
+            if (!W.Hurt(t!)) { Hud.Aviso("Este já está com a vida cheia"); return; } foreach (var e in l) Fila.Add(new(Eu, Cmd.Work, e.Id, t!.Id)); Hud.Marca(new(t!.X * Visao.M, t.Y * Visao.M), new(.35f, 1, .5f), false); Hud.Tocar("ordem"); Cancelar(); return;
+        }
         if (Modo == Modo.Descer) { foreach (var e in Minhas.Where(e => e.D.Capacity > 0)) { var l = e.D.Layer == Layer.Water ? VagaAgua(g) : Vagas(g, 1, e.D.Layer); if (l.Count > 0) Fila.Add(new(Eu, Cmd.Unload, e.Id, l[0].Item1, l[0].Item2)); } Hud.Marca(g, new(.5f, .8f, 1), false); } else if (t != null && t.Owner != Eu) Ordenar(g, t, false); else { Espalhar(Minhas.Where(e => e.D.IsUnit).ToList(), g, _ => Cmd.March); Hud.Marca(g, new(1, .25f, .15f), false); } Hud.Tocar("ordem"); Cancelar();
     }
     List<(int, int)> VagaAgua(Vector2 p) => Vagas(p, 1, Layer.Water);

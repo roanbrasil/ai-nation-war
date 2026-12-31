@@ -9,7 +9,7 @@ public partial class Autoteste : Node
     void Foto(string f) { GetViewport().GetTexture().GetImage().SavePng(f); GD.Print($"foto {f} tick {J.P?.W.Tick}"); }
     async Task Rodar()
     {
-        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "catalogo": Catalogo(); break; case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "bases": await Bases(a[1]); break; case "passo": await PassoLado(a); break; case "combate": await Combate(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
+        try { var a = OS.GetEnvironment("AINW_TESTE").Split(':'); await Quadros(2); switch (a[0]) { case "catalogo": Catalogo(); break; case "foto": await Fotos(a); break; case "paineis": await Paineis(a[1]); break; case "desfile": await Desfile(a); break; case "perto": await Perto(a); break; case "bases": await Bases(a[1]); break; case "passo": await PassoLado(a); break; case "combate": await Combate(a[1]); break; case "conserto": await Conserto(a[1]); break; case "menus": await Menus(a[1]); break; case "fps": await Fps(int.Parse(a[1])); break; default: await Comandos(); break; } } catch (Exception e) { GD.PrintErr("ERRO ", e); falhas++; }
         GD.Print("FIM"); GetTree().Quit(falhas > 0 ? 1 : 0);
     }
     void Catalogo()
@@ -86,6 +86,15 @@ public partial class Autoteste : Node
         J.Abrir(new Partida(Partida.Comeco(1, 0, 0, [0, 2], 0, 0))); J.Nev.Ligada = false; J.Hud.EmJogo(); var w = J.W; J.Cam.Livre = false; int x = 26, y = 70; foreach (var (lado, dx) in new[] { (0, 0), (1, 9) }) { var ks = new[] { K.Rifle, K.Humanoid, K.Rocket, K.Rifle, K.Tank, K.HeavyBot, K.Humanoid, K.Dog }; for (int i = 0; i < ks.Length; i++) w.Add(lado, ks[i], x + dx + (i / 4) * (lado == 0 ? -2 : 2), y + i % 4 * 2); }
         J.Adiantar(w.Tick + 1); foreach (var e in w.Units.Where(e => e.Owner is 0 or 1 && e.X / 1000 > 15 && e.Y / 1000 > 60)) J.Fila.Add(new(e.Owner, Cmd.March, e.Id, e.Owner == 0 ? x + 8 : x + 1, e.Cy)); J.Rodando = true; J.Cam.Alvo = new((x + 4.5f) * 3, (y + 3.5f) * 3); J.Cam.Zoom = 17; J.Cam.Pular(); double t0 = Time.GetTicksMsec(); int n = 0; var tk = w.Units.First(u => u.T == K.Tank && u.Owner == 0); J.Escolher([tk.Id], false);
         while (Time.GetTicksMsec() - t0 < 9000 && n < 4) { await Quadros(1); if (Time.GetTicksMsec() - t0 > 2200 + n * 1100) Foto($"{pasta}/combate{n++}.png"); }
+    }
+    /// Conserto e cura com o mouse: conserto:<pasta>
+    async Task Conserto(string pasta)
+    {
+        J.Local(0, 0, 1, 0, 7); await Ticks(3); var w = J.W; var b = J.Base!; int y = b.Cy + (b.Cy > w.Map.H / 2 ? -6 : 6); var op = w.Units.First(u => u.Owner == 0 && u.T == K.Worker); op.X = (b.Cx - 3) * 1000 + 500; op.Y = y * 1000 + 500;
+        var tq = w.Add(0, K.Tank, b.Cx, y); var md = w.Add(0, K.Medic, b.Cx + 3, y); var so = w.Add(0, K.Rifle, b.Cx + 5, y); tq.Hp = 120; so.Hp = 15; J.Velocidade = 2; await Ticks(2); await Foco(tq, 24);
+        J.Escolher([op.Id], false); await Quadros(12); await Clique(Tela(tq), MouseButton.Right); await Ticks(3); Ok(op.Order == Order.Build && op.Target == tq.Id, "botão direito manda o operário consertar o tanque"); await Ticks(45); Foto(pasta + "/conserto1.png"); Ok(tq.Hp > 120, $"tanque recupera vida ({tq.Hp})");
+        so.Hp = 15; J.Escolher([md.Id], false); await Quadros(12); J.Modo = Modo.Reparar; await Quadros(3); Foto(pasta + "/conserto2.png"); await Clique(Tela(so)); await Ticks(4); Ok(J.Modo == Modo.Nada && md.Target == so.Id, "botão Curar manda o médico ao ferido"); await Ticks(12); Foto(pasta + "/conserto3.png"); Ok(so.Hp > 15, $"soldado recupera vida ({so.Hp})");
+        tq.Hp = w.MaxHp(tq); J.Escolher([op.Id], false); J.Modo = Modo.Reparar; await Clique(Tela(so)); Ok(J.Modo == Modo.Reparar, "operário não cura gente"); J.Cancelar();
     }
     async Task Menus(string pasta) { J.AbrirVitrine(); await Quadros(3); Foto($"{pasta}/menu.png"); J.Hud.Nova(); await Quadros(2); Foto($"{pasta}/nova.png"); J.Hud.Online(); await Quadros(2); Foto($"{pasta}/online.png"); }
     async Task Fps(int t)

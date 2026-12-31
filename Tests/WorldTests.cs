@@ -102,6 +102,15 @@ public class WorldTests
         var p = new Partida(Partida.Comeco(5, 1, 1, [0, 1, 2], 1, 0)); var u = p.W.Units.First(x => x.Owner == 0); for (int i = 0; i < 3000; i++) { if (i == 1500) p.Linha("F|0"); if (i == 2200) p.Linha("V|0"); p.Tick(i % 200 == 7 ? [new Command(0, Cmd.Move, u.Id, 20 + i / 100, 80)] : []); } Assert.Equal(p.W.Hash(), Partida.Carregar(p.Salvar()).W.Hash());
     }
     [Fact] public void Perder_o_centro_de_comando_encerra() { var w = Vazio(); var h = w.Builds.Find(b => b.Owner == 1)!; h.Hp = 1; var c = w.Add(0, K.Artillery, 25, 25); Roda(w, 60, new Command(0, Cmd.Attack, c.Id, h.Id)); Assert.True(w.Over); Assert.Equal(0, w.Winner); }
+    [Theory, InlineData(K.Tank), InlineData(K.Humanoid), InlineData(K.Gunship), InlineData(K.Truck), InlineData(K.House)] public void Operario_conserta_maquina_e_predio(K k)
+    {
+        var w = Vazio(); var u = w.Add(0, K.Worker, 10, 12); var t = w.Add(0, k, 16, 12); t.Hp = w.MaxHp(t) / 2; Roda(w, 900, new Command(0, Cmd.Work, u.Id, t.Id)); Assert.Equal(w.MaxHp(t), t.Hp); Assert.Equal(Order.Idle, u.Order);
+    }
+    [Fact] public void Operario_segue_para_a_proxima_maquina_danificada() { var w = Vazio(); var u = w.Add(0, K.Worker, 10, 12); var a = w.Add(0, K.Tank, 13, 12); var b = w.Add(0, K.Tank, 17, 12); a.Hp -= 40; b.Hp -= 40; Roda(w, 400, new Command(0, Cmd.Work, u.Id, a.Id)); Assert.Equal(w.MaxHp(a), a.Hp); Assert.Equal(w.MaxHp(b), b.Hp); }
+    [Fact] public void Operario_nao_conserta_inimigo_nem_cura_gente() { var w = Vazio(); var u = w.Add(0, K.Worker, 10, 12); var a = w.Add(1, K.Truck, 11, 12); var b = w.Add(0, K.Rifle, 30, 5); a.Hp = b.Hp = 20; Roda(w, 100, new Command(0, Cmd.Work, u.Id, a.Id)); Roda(w, 100, new Command(0, Cmd.Work, u.Id, b.Id)); Assert.Equal(20, a.Hp); Assert.Equal(20, b.Hp); }
+    [Fact] public void Medico_vai_ate_o_ferido_e_cura() { var w = Vazio(); var m = w.Add(0, K.Medic, 8, 12); var s = w.Add(0, K.Rifle, 24, 12); s.Hp = 10; Roda(w, 500, new Command(0, Cmd.Work, m.Id, s.Id)); Assert.Equal(w.MaxHp(s), s.Hp); Assert.Equal(Order.Idle, m.Order); }
+    [Fact] public void Medico_parado_procura_ferido_perto() { var w = Vazio(); w.Add(0, K.Medic, 10, 12); var s = w.Add(0, K.Rifle, 17, 12); s.Hp = 10; Roda(w, 400); Assert.Equal(w.MaxHp(s), s.Hp); }
+    [Fact] public void Medico_nao_conserta_tanque() { var w = Vazio(); var m = w.Add(0, K.Medic, 10, 12); var t = w.Add(0, K.Tank, 12, 12); t.Hp = 50; Roda(w, 200, new Command(0, Cmd.Work, m.Id, t.Id)); Assert.Equal(50, t.Hp); }
     static double Perto(IEnumerable<Entity> l) { var a = l.ToList(); double m = 1e9; for (int i = 0; i < a.Count; i++) for (int j = i + 1; j < a.Count; j++) m = Math.Min(m, Math.Sqrt(Math.Pow(a[i].X - a[j].X, 2) + Math.Pow(a[i].Y - a[j].Y, 2))); return m; }
     [Theory, InlineData(K.Tank, 9), InlineData(K.HeavyBot, 6), InlineData(K.Rifle, 14), InlineData(K.Gunship, 6)] public void Tropa_no_mesmo_destino_nao_se_amontoa(K k, int n)
     {

@@ -162,7 +162,7 @@ namespace Cinzas.Core
             }
             if (e.Inside != 0) return; if (c.Type == Cmd.Move || c.Type == Cmd.March || c.Type == Cmd.Unload) { if (!Map.In(c.A, c.B)) return; e.Order = c.Type == Cmd.Move ? Order.Move : c.Type == Cmd.March ? Order.March : Order.Unload; e.TX = c.A; e.TY = c.B; if (c.Type == Cmd.Unload && e.D.Capacity == 0) e.Order = Order.Move; return; }
             if (c.Type == Cmd.Stop) { e.Order = Order.Idle; return; } var t = Get(c.A); if (t == null) return; var o = c.Type switch { Cmd.Gather => Order.Gather, Cmd.Attack => Order.Attack, Cmd.Work => Order.Build, Cmd.Board => Order.Board, Cmd.Rescue => Order.Rescue, _ => Order.Idle };
-            bool ok = o == Order.Gather ? e.D.IsWorker && (t.D.IsNode && t.T != K.OilSpring || t.D.IsAnimal && e.D.Dmg > 0 || t.T == K.Farm && t.Owner == e.Owner && t.Done) : o == Order.Attack ? CanHit(e, t) && t.Owner != e.Owner : o == Order.Build ? e.D.IsWorker && t.D.IsBuilding && t.Owner == e.Owner : o == Order.Board ? Fits(e, t) : o == Order.Rescue && t.T == K.City && e.D.Class != Kls.Ship && e.D.Class != Kls.Air;
+            bool ok = o == Order.Gather ? e.D.IsWorker && (t.D.IsNode && t.T != K.OilSpring || t.D.IsAnimal && e.D.Dmg > 0 || t.T == K.Farm && t.Owner == e.Owner && t.Done) : o == Order.Attack ? CanHit(e, t) && t.Owner != e.Owner : o == Order.Build ? Mends(e, t) && (t.D.IsBuilding || Hurt(t)) : o == Order.Board ? Fits(e, t) : o == Order.Rescue && t.T == K.City && e.D.Class != Kls.Ship && e.D.Class != Kls.Air;
             if (!ok) return; e.Order = o; e.Target = t.Id; if (o == Order.Gather) { e.TX = t.Cx; e.TY = t.Cy; if (!t.D.IsAnimal) { var r = Defs.ResOf(t.T); if (r != e.CarryRes) { e.Carry = 0; e.CarryRes = r; } } }
         }
         public bool Offers(Entity b, int q)
@@ -205,6 +205,7 @@ namespace Cinzas.Core
         void Idle(Entity e)
         {
             if (e.D.IsWorker) { if (e.LastFoe != 0 && e.D.Dmg > 0) { var b = Get(e.LastFoe); e.LastFoe = 0; if (b != null && b.D.IsAnimal) Set(e, Order.Attack, b); } return; }
+            if (e.T == K.Medic && (Tick + e.Id) % 10 == 0) { var q = Patient(e, MendReach); if (q != null && !Within(e, q, 4 * Tile)) { Set(e, Order.Build, q); return; } }
             if (e.Hidden) return; // comando escondido não se entrega
             var f = Foe(e, e.D.Range + 2, true); if (f != null) { Fire(e, f); return; } if (e.Owner == Rebel) { if (e.LastFoe != 0) { var a = Get(e.LastFoe); e.LastFoe = 0; if (a != null && CanHit(e, a)) Set(e, Order.Attack, a); } else if (Math.Abs(e.Cx - e.HomeX) + Math.Abs(e.Cy - e.HomeY) > 3) { e.Order = Order.March; e.TX = e.HomeX; e.TY = e.HomeY; } }
         }
@@ -251,8 +252,20 @@ namespace Cinzas.Core
             if (e.D.Dmg > 0) foreach (var a in Units) if (a.T == K.Deer && See(e.Owner, a.Cx, a.Cy) == 2) { long d = Dist2(e, a); if (d < bd) { bd = d; b = a; } } if (b != null) return b;
             foreach (var f in Builds) if (f.T == K.Farm && f.Owner == e.Owner && f.Done) { int n = 0; foreach (var o in Units) if (o != e && o.Order == Order.Gather && o.Target == f.Id) n++; if (n < 3) return f; } return null;
         }
+        /// Quem recupera quem: operário conserta prédios e máquinas; médico cura humanos.
+        public static bool Mends(Entity e, Entity t) => t != e && t.Owner == e.Owner && e.Inside == 0 && t.Inside == 0 && (e.D.IsWorker ? t.D.IsBuilding || t.D.IsUnit && t.D.Class != Kls.Infantry : e.T == K.Medic && t.D.IsUnit && t.D.Class == Kls.Infantry);
+        public bool Hurt(Entity t) => !t.Done || t.Hp < MaxHp(t);
+        public const int MendReach = 8;
+        /// O mais ferido que esta unidade sabe recuperar, a poucas casas dela.
+        Entity? Patient(Entity e, int cells) { Entity? w = null; Near(e, cells, o => { if (Mends(e, o) && Hurt(o) && (w == null || (long)o.Hp * MaxHp(w) < (long)w.Hp * MaxHp(o))) w = o; }); return w; }
+        void Mend(Entity e, Entity? t)
+        {
+            if (t == null || !Mends(e, t) || !Hurt(t)) { var q = Patient(e, MendReach); if (q != null) Set(e, Order.Build, q); else e.Order = Order.Idle; return; }
+            if (!Within(e, t, t.D.Layer == Layer.Water ? Tile * 5 / 2 : Tile * 3 / 2)) { if (!GoTo(e, t)) e.Order = Order.Idle; return; } if (e.Cool > 0) return; e.ShotAt = t.Id; e.Cool = 5; t.Hp = Math.Min(MaxHp(t), t.Hp + (e.T == K.Medic ? 5 : 4));
+        }
         void Construct(Entity e)
         {
+            if (e.T == K.Medic || Get(e.Target) is { } m && m.D.IsUnit) { Mend(e, Get(e.Target)); return; }
             var t = Get(e.Target); if (t == null || t.Done && t.Hp >= t.D.Hp) { After(e, t); return; } if (!Within(e, t, Tile * 3 / 2)) { GoTo(e, t); return; } if (e.Cool > 0) return; var p = P[e.Owner]; e.ShotAt = t.Id;
             if (!t.Done) { int add = 1000 * p.N.Build / 100 / Math.Max(1, t.D.Time / 2); int before = t.Built; t.Built = Math.Min(1000, t.Built + Math.Max(1, add)); t.Hp = Math.Min(t.D.Hp, t.Hp + t.D.Hp * 9 / 10 * (t.Built - before) / 1000 + 1); e.Cool = 2; if (t.Done) { t.Hp = Math.Max(t.Hp, t.D.Hp * 95 / 100); Log.Add($"{t.Owner}:{t.D.Name} pronto"); if (t.Hp >= t.D.Hp - t.D.Hp / 20) t.Hp = t.D.Hp; if (t.T == K.Nuclear || t.T == K.Thermal) t.Amount = 1; } }
             else { t.Hp = Math.Min(t.D.Hp, t.Hp + 6); e.Cool = 4; }

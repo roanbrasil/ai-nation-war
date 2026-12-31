@@ -122,7 +122,7 @@ Obuseiro de 155 mm|155 mm howitzer
 Fuzil de plasma|Plasma rifle
 Canhões duplos|Twin cannons
 Operário|Worker
-Coleta, caça, constrói e conserta.|Gathers, hunts, builds and repairs.
+Coleta, caça, constrói e conserta prédios e máquinas.|Gathers, hunts, builds, and repairs buildings and machines.
 Veículo explorador|Scout vehicle
 Rápido e com visão longa. Ilumina o mapa escuro.|Fast, with long sight. Lights up the dark map.
 Fuzileiro|Rifleman
@@ -134,7 +134,7 @@ Alcance longo contra infantaria.|Long range against infantry.
 Comando|Commando
 Elite. Invisível de longe, sabota prédios. Máximo de 3.|Elite. Invisible from afar, sabotages buildings. Maximum of 3.
 Médico|Medic
-Cura humanos próximos.|Heals nearby humans.
+Cura humanos próximos. Mande tratar um ferido e ele vai até lá.|Heals nearby humans. Send it to a wounded unit and it goes there.
 Tanque|Tank
 Blindado principal. Resistente e forte.|Main armor. Tough and strong.
 Caminhão-canhão|Gun truck
@@ -316,8 +316,16 @@ Fabrique uma chave de invasão primeiro|Build a hacking key first
 Demolir|Demolish
 Derruba a construção. Não devolve recursos.|Tears the building down. No refund.
 Consertar|Repair
-Clique com o botão direito numa construção danificada ou inacabada.|Right-click a damaged or unfinished building.
-Botão direito na construção que quer consertar|Right-click the building you want to repair
+Recupera a vida de prédios, veículos, robôs, aeronaves e navios. Clique aqui e depois no alvo, ou use o botão direito no alvo.|Restores the health of buildings, vehicles, robots, aircraft and ships. Click here, then the target, or right-click the target.
+Curar|Heal
+Recupera a vida de soldados e operários. Clique aqui e depois no ferido, ou use o botão direito nele. Parado, o médico procura feridos por perto.|Restores the health of soldiers and workers. Click here, then the wounded unit, or right-click it. When idle, the medic looks for wounded nearby.
+Escolha um prédio, veículo, robô, aeronave ou navio seu|Pick one of your buildings, vehicles, robots, aircraft or ships
+Escolha um soldado ou operário seu|Pick one of your soldiers or workers
+Este já está com a vida cheia|This one is already at full health
+Escolha o prédio ou a máquina para consertar.|Pick the building or machine to repair.
+Escolha quem o médico vai curar.|Pick who the medic will heal.
+Consertando|Repairing
+Curando|Healing
 Parar|Stop
 Avançar atacando|Attack-move
 Vai até o ponto e enfrenta quem aparecer. O botão direito no chão faz o mesmo; clique duplo corre sem atirar.|Goes to the spot and fights anyone on the way. Right-clicking the ground does the same; double-click runs without shooting.

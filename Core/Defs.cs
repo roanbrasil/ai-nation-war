@@ -75,13 +75,13 @@ namespace Cinzas.Core
         {
             const Kls I = Kls.Infantry, V = Kls.Vehicle, B = Kls.Robot, A = Kls.Air, S = Kls.Ship; const Layer G = Layer.Ground, W = Layer.Water, Y = Layer.Air;
             // humanos: comida
-            Unit(K.Worker, "Operário", I, G, K.Hq, 0, 50, 135, 4, 2, 10, 90, C(food: 50), "Coleta, caça, constrói e conserta.", vb: 10, sight: 6);
+            Unit(K.Worker, "Operário", I, G, K.Hq, 0, 50, 135, 4, 2, 10, 90, C(food: 50), "Coleta, caça, constrói e conserta prédios e máquinas.", vb: 10, sight: 6);
             Unit(K.Scout, "Veículo explorador", V, G, K.Hq, 0, 70, 260, 5, 3, 10, 130, C(food: 50, iron: 20), "Rápido e com visão longa. Ilumina o mapa escuro.", vb: 10, sight: 11);
             Unit(K.Rifle, "Fuzileiro", I, G, K.Barracks, 0, 80, 140, 9, 5, 10, 130, C(food: 55, iron: 15), "Infantaria básica. Acerta aeronaves.", vi: 110, vv: 50, va: 80, vb: 55);
             Unit(K.Rocket, "Lança-foguetes", I, G, K.Barracks, 1, 85, 115, 30, 6, 26, 170, C(food: 60, iron: 30, oil: 10), "Forte contra veículos, robôs, aeronaves e prédios.", vi: 35, vv: 150, va: 130, vb: 140);
             Unit(K.Sniper, "Franco-atirador", I, G, K.Barracks, 2, 55, 130, 55, 9, 32, 200, C(food: 60, gold: 60, graphene: 10), "Alcance longo contra infantaria.", vi: 130, vv: 15, vb: 5, sight: 11);
             Unit(K.Commando, "Comando", I, G, K.Barracks, 2, 110, 165, 45, 6, 22, 320, C(food: 80, gold: 120, graphene: 20, chips: 10), "Elite. Invisível de longe, sabota prédios. Máximo de 3.", vi: 150, vv: 40, vb: 260, sight: 12);
-            Unit(K.Medic, "Médico", I, G, K.Barracks, 1, 60, 150, 0, 4, 10, 150, C(food: 60, gold: 40), "Cura humanos próximos.");
+            Unit(K.Medic, "Médico", I, G, K.Barracks, 1, 60, 150, 0, 4, 10, 150, C(food: 60, gold: 40), "Cura humanos próximos. Mande tratar um ferido e ele vai até lá.");
             // veículos: ferro e petróleo
             Unit(K.Tank, "Tanque", V, G, K.Factory, 1, 360, 110, 38, 6, 20, 230, C(food: 20, iron: 130, oil: 45), "Blindado principal. Resistente e forte.", vi: 75, vb: 130, splash: 1, pop: 2);
             Unit(K.Artillery, "Caminhão-canhão", V, G, K.Factory, 2, 140, 95, 80, 12, 45, 280, C(food: 20, iron: 120, gold: 50, graphene: 25, oil: 40), "Destrói prédios de longe. Fraco de perto.", vi: 80, vv: 60, vb: 170, splash: 2, min: 4, pop: 2);
