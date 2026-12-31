@@ -36,6 +36,8 @@ namespace Cinzas.Core
     public sealed partial class World
     {
         public const int PopAntiga = 120; public int MaxPop = 250; // partidas salvas até a 0.3.0 seguem com 120
+        /// Com a população cheia, a encomenda fica paga na fila e começa quando abrir vaga (alguém morreu ou subiu um alojamento).
+        public bool FilaEspera => MaxPop > PopAntiga; public bool EsperaVaga(Entity b) => FilaEspera && b.Queue.Count > 0 && b.Queue[0] < 100 && b.Progress == 0 && P[b.Owner].Pop + Defs.Of((K)b.Queue[0]).Pop > P[b.Owner].Cap;
         public static readonly int[] ExtraAlojamento = { 0, 2, 4, 8 }; // por era: cada alojamento abriga 8, 10, 12 e 16
         public const int Tile = 1000, TicksPerSecond = 10, CarryMax = 10, Hostages = 12, RescueWork = 50;
         public readonly Map Map; public readonly Player[] P; public readonly int Rebel; public readonly Planet Planet; public int Tick; public int Winner = -1; public bool Over;
@@ -93,7 +95,7 @@ namespace Cinzas.Core
             foreach (var u in Units) if (u.Owner >= 0) { P[u.Owner].Pop += u.D.Pop; P[u.Owner].Used -= u.D.Energy; }
             foreach (var b in Builds)
             {
-                var p = P[b.Owner]; foreach (int q in b.Queue) if (q < 100) p.Pop += Defs.Of((K)q).Pop; if (!b.Done) continue; p.Cap += b.D.Pop + (b.T == K.House && MaxPop > PopAntiga ? ExtraAlojamento[p.Era] : 0); p.Store += b.D.Store; int e = b.D.Energy;
+                var p = P[b.Owner]; if (!FilaEspera) { foreach (int q in b.Queue) if (q < 100) p.Pop += Defs.Of((K)q).Pop; } else if (b.Queue.Count > 0 && b.Queue[0] < 100 && b.Progress > 0) p.Pop += Defs.Of((K)b.Queue[0]).Pop; if (!b.Done) continue; p.Cap += b.D.Pop + (b.T == K.House && MaxPop > PopAntiga ? ExtraAlojamento[p.Era] : 0); p.Store += b.D.Store; int e = b.D.Energy;
                 if (b.T == K.Wind) e = Wind * Planet.Wind / 100; if (b.T == K.Solar) e = e * Planet.Solar / 100; if (b.T == K.Thermal) { if (Tick % 40 == 0) b.Amount = p.Res[(int)Res.Oil] > 0 ? 1 : 0; if (b.Amount == 0) e = 0; else if (Tick % 40 == 0) p.Res[(int)Res.Oil]--; } if (b.T == K.Nuclear) { if (Tick % 100 == 0) b.Amount = p.Res[(int)Res.Uranium] > 0 ? 1 : 0; if (b.Amount == 0) e = 0; else if (Tick % 100 == 0) p.Res[(int)Res.Uranium]--; }
                 if (e > 0) p.Made += e * p.N.Energy / 100; else p.Used -= e;
                 if (b.Queue.Count > 0) continue; if (b.T == K.OilRig && Tick % 20 == 0) p.Add(Res.Oil, Math.Max(1, (b.Progress += p.N.Oil * Planet.Oil / 100 * p.Eff / 100) / 100)); if (b.T == K.OilRig) b.Progress %= 100;
@@ -159,8 +161,8 @@ namespace Cinzas.Core
                 else if (c.Type == Cmd.Cancel) { if (c.A < e.Queue.Count) { p.Pay(p.ItemCost(e.Queue[c.A]), 1); e.Queue.RemoveAt(c.A); if (c.A == 0) e.Progress = 0; } }
                 else if (c.Type == Cmd.Train && Offers(e, c.A) && e.Queue.Count < 8)
                 {
-                    if (c.A < 100 && (p.Pop + Defs.Of((K)c.A).Pop > p.Cap || Defs.Of((K)c.A).Max is var mx && mx > 0 && Count(c.Side, (K)c.A) >= mx)) return; if (c.A >= 100 && c.A < Tech.Lote) foreach (var b in Builds) if (b.Owner == c.Side && b.Queue.Contains(c.A)) return;
-                    var cost = p.ItemCost(c.A); if (!p.Can(cost)) return; p.Pay(cost); e.Queue.Add(c.A); if (c.A < 100) p.Pop += Defs.Of((K)c.A).Pop;
+                    if (c.A < 100 && (!FilaEspera && p.Pop + Defs.Of((K)c.A).Pop > p.Cap || Defs.Of((K)c.A).Max is var mx && mx > 0 && Count(c.Side, (K)c.A) >= mx)) return; if (c.A >= 100 && c.A < Tech.Lote) foreach (var b in Builds) if (b.Owner == c.Side && b.Queue.Contains(c.A)) return;
+                    var cost = p.ItemCost(c.A); if (!p.Can(cost)) return; p.Pay(cost); e.Queue.Add(c.A); if (c.A < 100 && !FilaEspera) p.Pop += Defs.Of((K)c.A).Pop;
                 }
                 return;
             }
@@ -237,6 +239,7 @@ namespace Cinzas.Core
         /// Dano em construção: a era de quem ataca aumenta, a era de quem defende diminui. Bichos e rebeldes não têm era.
         public int Siege(Entity e, Entity t, int n) => t.D.IsBuilding ? n * (100 + EraOf(e, Defs.EraSiege)) / (100 + EraOf(t, Defs.EraWall)) : n;
         int EraOf(Entity e, int[] v) => e.Owner >= 0 && e.Owner != Rebel ? v[P[e.Owner].Era] : 0;
+        public void Abater(Entity e) => Hit(e, 1 << 28, null); // só para testes
         void Hit(Entity t, int n, Entity? by) { if (damage.TryGetValue(t.Id, out int d)) damage[t.Id] = Math.Min(1 << 28, d + n); else { damage[t.Id] = n; hurt.Add(t.Id); } if (by != null) { killer[t.Id] = by.Id; t.LastFoe = by.Id; } }
 
         // ---------- trabalho ----------
@@ -308,6 +311,7 @@ namespace Cinzas.Core
         {
             if (b.Doom != 0 && Tick >= b.Doom) { Hit(b, 1 << 28, null); return; } if (!b.Done) return; if (b.Cool > 0) b.Cool--; var p = P[b.Owner];
             if (b.D.Dmg > 0 && (b.D.Energy >= 0 || p.Eff >= 60 || b.Owner == Rebel)) { var f = Foe(b, b.D.Range, false); if (f != null) Fire(b, f); } if (b.Queue.Count == 0) return;
+            if (EsperaVaga(b)) return; if (FilaEspera && b.Queue[0] < 100 && b.Progress == 0) p.Pop += Defs.Of((K)b.Queue[0]).Pop; // começou: a vaga fica guardada
             int q = b.Queue[0], need = q < 100 ? Defs.Of((K)q).Time : q == Tech.Era ? Defs.EraTime[Math.Min(2, p.Era)] : Defs.TechTime(q); b.Progress += b.D.Energy < 0 ? p.Eff : 100; if (b.Progress < need * 100) return; b.Progress = 0; b.Queue.RemoveAt(0);
             if (Receita.De(q) is { } lote) { p.Add(lote.Sai, lote.Qtd); Log.Add($"{b.Owner}:{lote.Nome}: pronto"); return; }
             if (q >= Tech.Cura) { if (q == Tech.Metropole) Promover(b); else if (q == Tech.Invencao) { Invencoes[b.Owner]++; Log.Add($"{b.Owner}:Invenção pronta: 1 ponto"); } else Curar(q - Tech.Cura); return; }

@@ -13,6 +13,18 @@ public class ModosTests
         var w = MapGen.Create(3, [0, 1], 0); w.P[0].Era = 3; Casas(w, 10); Roda(w, 11); Assert.Equal(170, w.P[0].Cap); Casas(w, 20); Roda(w, 10); Assert.Equal(250, w.P[0].Cap);
         foreach (var l in new[] { "COMECA7|5|0|1|0,3|1|0", "COMECA8|5|0|1|0,3|1|0|0" }) { var p = new Partida(l); p.W.P[0].Era = 3; Casas(p.W, 30); Roda(p.W, 11); Assert.Equal(120, p.W.P[0].Cap); }
     }
+    [Fact] public void Fila_espera_vaga_e_continua_quando_alguem_morre()
+    {
+        var w = MapGen.Create(3, [0, 1], 0); var q = w.Add(0, K.Barracks, 40, 40); for (int r = 0; r < 11; r++) w.P[0].Res[r] = 500; Roda(w, 11); while (w.P[0].Pop < w.P[0].Cap) { w.Add(0, K.Rifle, 44 + w.P[0].Pop % 5, 46); Roda(w, 10); }
+        int cap = w.P[0].Cap; int vivos() => w.Units.Where(u => u.Owner == 0).Sum(u => u.D.Pop); Assert.Equal(cap, vivos());
+        Roda(w, 400, new Command(0, Cmd.Train, q.Id, (int)K.Rifle), new Command(0, Cmd.Train, q.Id, (int)K.Rifle), new Command(0, Cmd.Train, q.Id, (int)K.Rifle)); Assert.Equal(3, q.Queue.Count); Assert.True(w.EsperaVaga(q)); Assert.Equal(cap, vivos());
+        w.Abater(w.Units.First(u => u.Owner == 0 && u.T == K.Rifle)); Roda(w, 250); Assert.Equal(2, q.Queue.Count); Assert.Equal(cap, vivos()); Roda(w, 200); Assert.Equal(2, q.Queue.Count); Assert.Equal(cap, w.P[0].Pop);
+    }
+    [Fact] public void Dois_quarteis_nao_passam_do_limite()
+    {
+        var w = MapGen.Create(3, [0, 1], 0); var a = w.Add(0, K.Barracks, 40, 40); var b = w.Add(0, K.Barracks, 46, 40); for (int r = 0; r < 11; r++) w.P[0].Res[r] = 2000; Roda(w, 11);
+        Roda(w, 1, Enumerable.Range(0, 16).Select(i => new Command(0, Cmd.Train, (i % 2 == 0 ? a : b).Id, (int)K.Rifle)).ToArray()); for (int i = 0; i < 1500; i++) { w.Step([]); Assert.True(w.Units.Where(u => u.Owner == 0).Sum(u => u.D.Pop) <= w.P[0].Cap); } Assert.Equal(w.P[0].Cap, w.P[0].Pop); Assert.True(a.Queue.Count + b.Queue.Count > 0);
+    }
     // ---------- fabricação sob encomenda ----------
     static World Oficina(out Entity b, K k) { var w = MapGen.Create(3, [0, 1], 0); w.P[0].Era = 1; b = w.Add(0, k, 40, 40); for (int i = 0; i < 11; i++) w.P[0].Res[i] = 0; return w; }
     [Fact] public void Cada_receita_cobra_e_entrega()

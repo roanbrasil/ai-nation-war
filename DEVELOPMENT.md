@@ -178,7 +178,7 @@ If NSIS is not on your PATH, set `MAKENSIS` and `NSISDIR`. Compressing the Windo
 
 `World.Modo` selects the rules: 0 Conquest, 1 Out of Control (`Core/Controle.cs`), 2 Colonies (`Core/Colonias.cs`, computer player in `Core/BotColono.cs`). Panels, market and help are in `Game/src/Modos.cs`; menu icons come from `Art/icones_modos.py`.
 
-The start line of a match is now `COMECA9` and carries the mode. Matches saved with `COMECA8` or `COMECA7` still open and keep the old population limit of 120; `COMECA7` opens as Conquest. The limit is now 250 (`World.MaxPop`). Conquest itself did not change: in four 6,000-tick bot matches, the state hashes were identical before and after this work. The network version is 9, so older clients cannot join newer rooms.
+The start line of a match is now `COMECA9` and carries the mode. Matches saved with `COMECA8` or `COMECA7` still open and keep the old population limit of 120; `COMECA7` opens as Conquest. The limit is now 250 (`World.MaxPop`). At the limit, orders are paid and wait in the queue (`World.EsperaVaga`); the next unit starts when there is room. Conquest itself did not change: in four 6,000-tick bot matches, the state hashes were identical before and after this work. The network version is 9, so older clients cannot join newer rooms.
 
 Bot-only matches, normal difficulty, on 2026-12-31:
 

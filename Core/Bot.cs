@@ -19,7 +19,7 @@ namespace Cinzas.Core
             var workers = new List<Entity>(); var army = new List<Entity>(); Entity? scout = null; foreach (var u in w.Units) if (u.Owner == me && u.Inside == 0) { if (u.D.IsWorker) workers.Add(u); else if (u.T == K.Scout) scout = u; else if ((u.D.Dmg > 0 || u.T == K.Medic) && u.D.Layer != Layer.Water) army.Add(u); }
             foreach (var u in workers) if (u.Order == Order.Move && u.Hp < u.D.Hp * 6 / 10) bad[u.Cy / 8 * 32 + u.Cx / 8] = w.Tick + 1500;
             foreach (var u in w.Units) if ((u.T == K.Wolf || w.Hostile(me, u.Owner) && u.D.Dmg > 0) && w.Sees(me, u)) bad[u.Cy / 8 * 32 + u.Cx / 8] = w.Tick + 600;
-            if (scout != null && scout.Order == Order.Idle) Explore(scout); army0 = army.Count; Plan(workers, army); Cyber(); if (army0 < 5 + p.Era * 7) Array.Clear(saved, 0, 11); Military(); Work(workers); Fight(army); return o;
+            if (scout != null && scout.Order == Order.Idle) Explore(scout); army0 = army.Count; Plan(workers, army); Cyber(); if (army0 < 5 + p.Era * 7) Array.Clear(saved, 0, 11); Military(); Work(workers); Fight(army); if (w.FilaEspera) o.RemoveAll(c => c.Type == Cmd.Train && c.A < 100 && p.Pop + Defs.Of((K)c.A).Pop > p.Cap); return o;
         }
         bool Afford(int[] c) { for (int i = 0; i < c.Length; i++) if (c[i] > 0 && p.Res[i] - saved[i] < c[i]) return false; return true; }
         void Reserve(int[] c) { for (int i = 0; i < c.Length; i++) saved[i] += c[i]; }

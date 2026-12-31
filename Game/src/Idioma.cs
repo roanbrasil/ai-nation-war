@@ -51,6 +51,9 @@ public partial class Idioma : Translation
     static readonly Dictionary<string, string> Minusculas = new() { ["comida"] = "food", ["madeira"] = "wood", ["pedra"] = "stone", ["ferro"] = "iron", ["ouro"] = "gold", ["silício"] = "silicon", ["grafite"] = "graphite", ["grafeno"] = "graphene", ["petróleo"] = "oil", ["urânio"] = "uranium", ["chips"] = "chips", ["soldados"] = "soldiers", ["veículos e robôs"] = "vehicles and robots", ["aeronaves"] = "aircraft", ["prédios"] = "buildings", ["infantaria"] = "infantry", ["toque"] = "tap", ["clique com o botão direito"] = "right-click", ["para aprender"] = "for learning" };
     static readonly Dictionary<string, string> Frases = LerFrases("""
 UNIDADES|UNITS
+População máxima: fica na fila e nasce quando abrir vaga|Maximum population: it waits in the queue until there is room
+Sem moradia: fica na fila até você construir um alojamento|No housing: it waits in the queue until you build more
+Na fila, esperando vaga na população|In the queue, waiting for population room
 Lote de chips|Chip batch
 Chips de sucata|Scrap chips
 Lote de grafeno|Graphene batch
