@@ -99,16 +99,19 @@ public partial class Autoteste : Node
     /// A base muda de cara a cada era; a inimiga só quando é vista.
     async Task Eras(string pasta)
     {
-        J.Local(0, 0, 1, 0, 7); await Ticks(3); var w = J.W; var b = J.Base!; var ini = w.Builds.First(q => q.T == K.Hq && q.Owner == 1); int s = b.Cy > w.Map.H / 2 ? -1 : 1, l = b.Cx > w.Map.W / 2 ? -1 : 1;
+        var tropa = new List<Entity>(); J.Local(0, 0, 1, 0, 7); await Ticks(3); var w = J.W; var b = J.Base!; var ini = w.Builds.First(q => q.T == K.Hq && q.Owner == 1); int s = b.Cy > w.Map.H / 2 ? -1 : 1, l = b.Cx > w.Map.W / 2 ? -1 : 1;
         foreach (var (k, x, y) in new[] { (K.House, 5, -2), (K.House, 5, 1), (K.Barracks, 6, 5), (K.Farm, 1, 6), (K.Depot, -3, 5), (K.Turret, 4, 4), (K.Turret, -5, 2) }) w.Add(0, k, b.Cx + x * l, b.Cy + y * s);
+        int fila = 0; foreach (var k in new[] { K.Worker, K.Rifle, K.Rocket, K.Sniper, K.Medic, K.Commando }) { var u = w.Add(0, k, b.Cx, b.Cy + 5 * s); u.X = (int)((b.Cx - 2 + fila++ * 1.1f) * 1000); u.Y = (b.Cy + 9 * s) * 1000 + 500; tropa.Add(u); }
         await Ticks(3); J.Hud.EmJogo(); var olho = new Vector2(b.Cx + 2 * l + .5f, b.Cy + 2.5f * s) * Terreno.T; J.Cam.Alvo = olho; J.Cam.Zoom = 48; J.Cam.Pular(); await Quadros(8); Foto($"{pasta}/era0.png"); Ok(J.V[b.Id].EraVista == 0 && J.V[b.Id].Modelo == "bastiao_e0", "a base começa de lona e madeira");
+        async Task Retrato(int e) { J.Cam.Alvo = new((float)tropa.Average(u => u.X) / 1000f * Terreno.T, (float)tropa.Average(u => u.Y) / 1000f * Terreno.T); J.Cam.Zoom = 17; J.Cam.Pular(); await Quadros(8); Foto($"{pasta}/tropa{e}.png"); J.Cam.Alvo = olho; J.Cam.Zoom = 48; J.Cam.Pular(); }
+        await Retrato(0); Ok(J.V[tropa[1].Id].Modelo == "soldado_e0", "o fuzileiro começa com sucata");
         for (int e = 1; e <= 3; e++)
         {
             w.P[0].Era = w.P[1].Era = e; var t0 = Time.GetTicksMsec(); await Ticks(2); while (Time.GetTicksMsec() - t0 < 1500) await Quadros(1); Foto($"{pasta}/virada{e}.png"); bool Falta() => J.V.Values.Any(v => v.E.Owner == 0 && Visao.Evolui(v.E.T) && (v.EraVista != e || v.Trocando)); while (Falta() && Time.GetTicksMsec() - t0 < 25000) await Quadros(1); await Quadros(30); Foto($"{pasta}/era{e}.png");
-            Ok(J.V.Values.Where(v => v.E.Owner == 0 && Visao.Evolui(v.E.T)).All(v => v.EraVista == e && !v.Trocando), $"todas as construções chegaram à {Defs.EraNames[e]}"); Ok(J.V[ini.Id].EraVista == 0, "a base inimiga não muda aos olhos de quem não a vê");
+            Ok(J.V.Values.Where(v => v.E.Owner == 0 && Visao.Evolui(v.E.T)).All(v => v.EraVista == e && !v.Trocando), $"construções e tropas chegaram à {Defs.EraNames[e]}"); await Retrato(e); Ok(J.V[ini.Id].EraVista == 0, "a base inimiga não muda aos olhos de quem não a vê");
         }
         w.Add(0, K.Scout, ini.Cx + 5, ini.Cy + 5); await Ticks(12); await Quadros(4); Ok(J.V[ini.Id].EraVista == 3 || J.V[ini.Id].Trocando, "vista de perto, a base inimiga mostra a era certa");
-        foreach (var k in new[] { K.Hq, K.House, K.Depot, K.Farm, K.Barracks, K.Turret }) for (int e = 0; e < 4; e++) { w.P[0].Era = e; Ok(Kit.Ico(Visao.Icone(w, k, 0)) != null, $"ícone de {k} na era {e}"); }
+        foreach (var k in new[] { K.Hq, K.House, K.Depot, K.Farm, K.Barracks, K.Turret, K.Worker, K.Rifle, K.Rocket, K.Sniper, K.Medic, K.Commando }) for (int e = 0; e < 4; e++) { w.P[0].Era = e; Ok(Kit.Ico(Visao.Icone(w, k, 0)) != null, $"ícone de {k} na era {e}"); }
     }
     async Task Menus(string pasta) { J.AbrirVitrine(); await Quadros(3); Foto($"{pasta}/menu.png"); J.Hud.Nova(); await Quadros(2); Foto($"{pasta}/nova.png"); J.Hud.Online(); await Quadros(2); Foto($"{pasta}/online.png"); }
     async Task Fps(int t)

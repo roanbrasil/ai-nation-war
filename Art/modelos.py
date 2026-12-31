@@ -436,7 +436,7 @@ b=P('poste'); b.rod((0,0,0),(.1,0,4.6),.09,'plate',.06); b.rod((.1,0,4.6),(1.3,0
 b=P('barreira'); b.box((0,0,.45),(2.2,.6,.9),'conc',bev=.06,ty=.4); b.box((.2,-.24,.55),(1.4,.04,.16),'orange',(-.22,0,0),0); save('barreira',b)
 for i in range(3): b=P('pedra'); bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=1,radius=.5); [setattr(v,'co',v.co*random.uniform(.65,1.15)) for v in bm.verts]; bmesh.ops.scale(bm,vec=(1,1,.6),verts=bm.verts); b.put(bm,'conc',(0,0,.1),(0,0,0),.03,False); save(f'pedra{i}',b)
 
-for q in('gente','maquinas','escultura','pessoas','bichos','androides','frota','ciberneticos'): exec(open(f'{DIR}/{q}.py').read())
+for q in('gente','maquinas','escultura','pessoas','bichos','androides','frota','ciberneticos','tropas_era'): exec(open(f'{DIR}/{q}.py').read())
 
 def unico(o):       # exporta com um só material; o tipo de cada face vai no UV
     me=o.data; ids=[MVI.index(m.name) if m.name in MV else 0 for m in me.materials]; uv=me.uv_layers.new(name='UVMap'); mi=[p.material_index for p in me.polygons]

@@ -48,6 +48,8 @@ public partial class Efeitos : Node3D
     static Basis Olha(Vector3 d) => Basis.LookingAt(d, Mathf.Abs(d.Y) > .95f ? Vector3.Right : Vector3.Up);
     public void Poeira(Vector3 p, float s) { Mats(); Jato(Nuvem(fumoM!, 7, 1.1f, 1.6f * s, .7f * s, new(.42f, .36f, .29f, .4f), new(.4f, .36f, .3f), .5f, 2, .4f * s), p); }
     public void Lascas(Vector3 p, Color c) { Mats(); Jato(Nuvem(fumoM!, 4, .5f, 2.5f, .22f, new(c, .9f), c, -6, .8f, .15f), p); }
+    /// Soldado que troca de equipamento: faíscas subindo pelo corpo.
+    public void Vestir(Vector3 p, Color c) { Mats(); var luz = c.Lerp(new(1, .85f, .55f), .5f); Jato(Nuvem(brilhoM!, 12, .7f, 2.2f, .13f, luz * 4, luz, 2.5f, .3f, .5f), p + Vector3.Up * 1.2f); }
     /// Mudança de era: clarão, anel de luz que corre pelo chão e poeira da obra.
     public void Evoluir(Vector3 p, Color c, float r, bool grande)
     {

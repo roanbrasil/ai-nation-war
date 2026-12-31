@@ -59,3 +59,11 @@ blender -b --factory-startup --python-exit-code 1 -P Art/passageiros.py -- /tmp/
 ```
 
 As poses de embarque, assento e pilotagem são modelos estáticos para o estúdio. Durante o transporte, o jogo oculta as unidades embarcadas.
+
+## Tropas por era
+
+Operário e fuzileiro mudam de roupa e arma nas quatro eras; foguete, atirador e médico, no Grafeno e no Nuclear; comando, só no Nuclear. A mudança é visual e não altera vida nem dano.
+
+- Arte: `Art/tropas_era.py`, sobre os mesmos ossos de `pessoas.py`. Arquivos `_e0`, `_e2` e `_e3`; sem sufixo é a Indústria (no comando, o Grafeno).
+- Refazer: `SO="soldado_e0 operario_e3" blender -b -P modelos.py -- <pasta de modelos> <pasta de ícones>`. Os ícones do jogo têm 128 px.
+- Conferir: `PLACA=1 LIM=280 ./foto.sh 1280x720 eras:<pasta>` (fotos `tropa0` a `tropa3`).

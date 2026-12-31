@@ -63,16 +63,16 @@ public partial class Jogo : Node3D
     {
         if (!V.TryGetValue(e.Id, out var v)) { V[e.Id] = v = Visao.Criar(W, e, mundo); if (e.T is K.Wall or K.Gate) MudouMuro(e); if (!mudo && e.D.IsBuilding && !e.Done && e.Owner == Eu) Fx.Poeira(v.Position, e.D.Size); } v.Tick(); int dv = v.Mudou(); if (!mudo && v.Visible && e.Inside == 0) Hud.Dano(v, dv);
         if (donos.TryGetValue(e.Id, out int d) && d != e.Owner) { if (!mudo) Fx.Invasao(v.Centro - Vector3.Up, Visao.Cor(W, e.Owner)); Sel.Remove(e.Id); } donos[e.Id] = e.Owner;
-        bool ve = Vitrine || Espectador || W.Sees(Eu, e); if (ve) v.JaVista = true; if (v.Predio && ve && !v.Trocando) Era(v, mudo); v.Mostrar(e.Inside == 0 && (ve || v.Predio && v.JaVista)); if (!e.Fired || mudo) return; v.Recuar(); if (!V.TryGetValue(e.ShotAt, out var t) || !v.Visible && !t.Visible) return; bool perto = e.D.Range <= 2;
+        bool ve = Vitrine || Espectador || W.Sees(Eu, e); if (ve) v.JaVista = true; if (ve && !v.Trocando && Visao.Evolui(e.T)) Era(v, mudo); v.Mostrar(e.Inside == 0 && (ve || v.Predio && v.JaVista)); if (!e.Fired || mudo) return; v.Recuar(); if (!V.TryGetValue(e.ShotAt, out var t) || !v.Visible && !t.Visible) return; bool perto = e.D.Range <= 2;
         if (!perto) { Fx.Tiro(v.Boca(), t.Centro + (t.Predio ? new Vector3(GD.Randf() * 3 - 1.5f, GD.Randf() * 2, GD.Randf() * 3 - 1.5f) : default), Visao.Cor(W, e.Owner), e.T switch { K.Tank or K.Artillery or K.Destroyer => 2, K.Rocket or K.AntiAir or K.Fighter or K.Gunship => 3, K.Siege => 4, K.Humanoid or K.Spider or K.Laser or K.Drone or K.Commando => 1, _ => 0 }); if (e.T is K.Artillery or K.Destroyer) Cam.Tremer(v.Position, .1f); } else Fx.Lascas(t.Centro, new(.45f, .12f, .08f));
         if (t.E.Owner == Eu && e.Owner != Eu && !Vitrine) Alerta(t);
     }
     /// Troca a cara das construções uma a uma, do centro de comando para fora. A base inimiga só muda aos olhos de quem a está vendo.
     void Era(Visao v, bool mudo)
     {
-        int era = Visao.EraDe(W, v.E); if (era == v.EraVista) return; if (mudo || !v.Visible || era < v.EraVista || !v.E.Done) { v.Evoluir(era); return; }
+        int era = Visao.EraDe(W, v.E); if (era == v.EraVista) return; if (mudo || !v.Visible || era < v.EraVista || !v.E.Done && v.Predio || v.E.Inside != 0) { v.Evoluir(era); return; }
         var hq = W.Builds.Find(b => b.Owner == v.E.Owner && b.T == K.Hq); float d = hq == null ? 0 : new Vector2(v.E.X - hq.X, v.E.Y - hq.Y).Length() * Visao.M; var cor = Visao.Cor(W, v.E.Owner);
-        v.Evoluir(era, .25f + Mathf.Min(3.5f, d * .07f), () => Fx.Evoluir(v.Position, cor, v.E.D.Size * 1.5f, v.E.T == K.Hq));
+        v.Evoluir(era, .25f + Mathf.Min(3.5f, d * .07f), () => { if (v.Predio) Fx.Evoluir(v.Position, cor, v.E.D.Size * 1.5f, v.E.T == K.Hq); else Fx.Vestir(v.Position, cor); });
     }
     int minhaEra = -1; World? eraDe;
     void Virada(bool mudo)

@@ -76,7 +76,7 @@ class Corpo:
         M=s.o[osso] if M is None else M; o=pe.done() if isinstance(pe,P) else pe; ev=o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me=ev.to_mesh(); me.calc_loop_triangles(); nt=len(me.loop_triangles)
         if nt:
             L=np.array([list(t.loops) for t in me.loop_triangles]).ravel(); vi=np.array([l.vertex_index for l in me.loops]); co=np.array([v.co for v in me.vertices],F32); no=np.array([c.vector for c in me.corner_normals],F32); R=np.array(M,F32); cl=me.color_attributes[0].data; c=np.array([x.color[:] for x in cl],F32)
-            nm=[MVI.index(m.name) for m in me.materials]; fi=np.repeat([nm[me.polygons[t.polygon_index].material_index] for t in me.loop_triangles],3); W=np.zeros((len(L),len(s.n)),F32); W[:,s.n.index(osso)]=1
+            tr=getattr(s,'troca',{}); nm=[MVI.index(tr.get(m.name,m.name)) for m in me.materials]; fi=np.repeat([nm[me.polygons[t.polygon_index].material_index] for t in me.loop_triangles],3); W=np.zeros((len(L),len(s.n)),F32); W[:,s.n.index(osso)]=1
             s._tri(co[vi[L]]@R[:3,:3].T+R[:3,3],no[L]@R[:3,:3].T,fi,np.stack([c[L,0],c[L,2]],1),np.full((len(L),3),.5,F32),W)
         ev.to_mesh_clear()
         if isinstance(pe,P): bpy.data.objects.remove(o)

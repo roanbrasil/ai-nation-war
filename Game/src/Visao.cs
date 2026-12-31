@@ -35,13 +35,15 @@ public partial class Visao : Node3D
     public static Color Cor(World w, int lado) => lado < 0 ? new(1, .8f, .35f) : Par(w, lado).A;
 
     // ---------- eras: a construção muda de cara quando a nação avança ----------
-    public static bool Evolui(K k) => k is K.Hq or K.House or K.Depot or K.Farm or K.Barracks or K.Turret;
+    public static bool Evolui(K k) => k is K.Hq or K.House or K.Depot or K.Farm or K.Barracks or K.Turret || Tropa(k);
+    static bool Tropa(K k) => k is K.Worker or K.Rifle or K.Rocket or K.Sniper or K.Medic or K.Commando;
     /// Era que esta construção deve mostrar; os rebeldes vivem de lona e chapa.
     public static int EraDe(World w, Entity e) => !Evolui(e.T) ? 2 : e.Owner < 0 || e.Owner == w.Rebel ? 0 : w.P[e.Owner].Era;
-    static string ModeloDe(K k, int era) => !Evolui(k) || era == 2 || k == K.Hq && era == 3 ? Modelos[k] : $"{Modelos[k]}_e{era}";
+    // tropas: a roupa sem sufixo é a da Indústria; só operário e fuzileiro existem na Sobrevivência; o comando já nasce no Grafeno
+    static string ModeloDe(K k, int era) => Tropa(k) ? era == 0 && k is (K.Worker or K.Rifle) || era == 2 && k != K.Commando || era == 3 ? $"{Modelos[k]}_e{era}" : Modelos[k] : !Evolui(k) || era == 2 || k == K.Hq && era == 3 ? Modelos[k] : $"{Modelos[k]}_e{era}";
     public static string Icone(World w, K k, int lado) => ModeloDe(k, lado < 0 || !Evolui(k) ? 2 : lado == w.Rebel ? 0 : w.P[lado].Era);
     /// Lê aos poucos os modelos de todas as eras, um por vez, para a virada não engasgar.
-    static Queue<string>? frio; public static void Aquecer() { frio ??= new(Modelos.Keys.Where(Evolui).SelectMany(k => Enumerable.Range(0, 4).Select(e => ModeloDe(k, e))).Append("bastiao_e3").Distinct()); if (frio.TryDequeue(out var m)) Kit.Model(m); }
+    static Queue<string>? frio; public static void Aquecer() { frio ??= new(Modelos.Keys.Where(Evolui).SelectMany(k => Enumerable.Range(0, 4).Select(e => ModeloDe(k, e))).Append("bastiao_e3").Distinct()); if (frio.TryDequeue(out var m)) { Kit.Model(m); if (Modelos.Any(x => Tropa(x.Key) && m.StartsWith(x.Value))) Kit.Corpo(m); } }
     public int EraVista = 2; float brota = 1, espera = -1; Action? aoTrocar; MeshInstance3D? reator;
     public bool Trocando => espera >= 0;
     static float Alto(K k, int era) => (k, era) switch { (K.Hq, 0) => 5.8f, (K.Hq, 1) => 7.2f, (K.Hq, 3) => 8.5f, (K.House, 1) => 4, (K.House, 3) => 5.4f, (K.Depot, 0) => 2.6f, (K.Depot, 3) => 5, (K.Farm, 0) => 2.2f, (K.Farm, 1) => 3.4f, (K.Farm, 3) => 4.6f, (K.Barracks, 1) => 5.8f, (K.Barracks, 3) => 6.4f, _ => 0 };
@@ -49,7 +51,12 @@ public partial class Visao : Node3D
     public void Evoluir(int era, float demora = 0, Action? ao = null) { if (demora > 0) { espera = demora; aoTrocar = ao; return; } espera = -1; Trocar(era); }
     void Trocar(int era)
     {
-        EraVista = era; Modelo = ModeloDe(E.T, era); if (corpo is MeshInstance3D c) c.Mesh = Kit.Part(Modelo, "base"); if (arma is MeshInstance3D a) a.Mesh = Kit.Part(Modelo, "arma"); Reator(); float h = Alto(E.T, era); AlturaTotal = h > 0 ? h : AlturaBase(); Pintar();
+        EraVista = era; Modelo = ModeloDe(E.T, era); if (Tropa(E.T)) { Vestir(); return; } if (corpo is MeshInstance3D c) c.Mesh = Kit.Part(Modelo, "base"); if (arma is MeshInstance3D a) a.Mesh = Kit.Part(Modelo, "arma"); Reator(); float h = Alto(E.T, era); AlturaTotal = h > 0 ? h : AlturaBase(); Pintar();
+    }
+    /// Roupa e arma novas no mesmo esqueleto: a pose e o passo continuam de onde estavam.
+    void Vestir()
+    {
+        molde = Kit.Corpo(Modelo); pele!.Mesh = molde.Mesh; pele.Skin = molde.Skin; foreach (var (n, p) in new[] { (carga, "carga"), (picareta, "picareta"), (machado, "machado"), (malho, "martelo"), (mao, "arma") }) if (n is MeshInstance3D m) m.Mesh = Kit.Part(Modelo, p); Pintar();
     }
     void Reator() { bool q = E.T == K.Hq && EraVista == 3; if (q && reator == null) reator = Kit.Inst("bastiao_e3", "base", miolo!, new(0, .24f, 0)); else if (!q && reator != null) { reator.QueueFree(); miolo!.RemoveChild(reator); reator = null; } }
 
@@ -107,7 +114,8 @@ public partial class Visao : Node3D
     Skeleton3D? esq; Kit.Molde molde = null!; readonly Dictionary<string, int> oi = new(); readonly Transform3D[] ante = new Transform3D[2]; float ritmo = 1, velAnt, arranque, comp2; bool tita;
     void Osso(string n, Transform3D t) => esq!.SetBonePose(oi[n], t);
     Vector3 Junta(string n) => molde.Rest[oi[n]].Origin;
-    void Encarnar(string f) { molde = Kit.Corpo(f); esq = new Skeleton3D(); for (int i = 0; i < molde.Nomes.Count; i++) { esq.AddBone(molde.Nomes[i]); oi[molde.Nomes[i]] = i; esq.SetBonePose(i, molde.Rest[i]); } AddChild(esq); esq.AddChild(new MeshInstance3D { Mesh = molde.Mesh, Skin = molde.Skin, Skeleton = new NodePath("..") }); fase = Sorte(1); ritmo = .94f + .12f * Sorte(2); }
+    MeshInstance3D? pele;
+    void Encarnar(string f) { molde = Kit.Corpo(f); esq = new Skeleton3D(); for (int i = 0; i < molde.Nomes.Count; i++) { esq.AddBone(molde.Nomes[i]); oi[molde.Nomes[i]] = i; esq.SetBonePose(i, molde.Rest[i]); } AddChild(esq); esq.AddChild(pele = new MeshInstance3D { Mesh = molde.Mesh, Skin = molde.Skin, Skeleton = new NodePath("..") }); fase = Sorte(1); ritmo = .94f + .12f * Sorte(2); }
     void Gente(float s)
     {
         tipo = 'g'; tita = E.T is K.HeavyBot or K.Atlas; bool robo = tita || E.T == K.Humanoid; esc = robo ? s : s * (.955f + .09f * Sorte(4)); altura = .88f; ombro = tita ? .345f : .205f; string f = E.T != K.Humanoid ? Modelo : E.Owner == W.Rebel ? "endo" : new[] { "humanoide", "atleta", "endo" }[E.Id % 3]; Encarnar(f); corpo = new Node3D { Position = new(0, .88f, 0) }; AddChild(corpo);
@@ -269,7 +277,7 @@ public partial class Visao : Node3D
     public bool Aparece(Plane[] pl) { float r = Raio + AlturaTotal + 6; var c = new Vector3(Pos.X, Voo + AlturaTotal * .5f, Pos.Y); foreach (var q in pl) if (q.DistanceTo(c) > r) return false; return true; }
     public void Atualizar(float dt, float a, Vector2? alvo)
     {
-        tempo += dt; if (dono != E.Owner && dono != -9) Pintar(); recuo = Mathf.Max(0, recuo - dt * 6); if (!Predio) { var bruto = De.Lerp(Para, a) + Desvio; if (tipo is 'g' or 'b' && dt > 0 && bruto.DistanceTo(Pos) < 6) Pos = Pos.Lerp(bruto, 1 - Mathf.Exp(-dt * 8)); else Pos = bruto; } // curva suave em vez de quinas no caminho
+        tempo += dt; if (espera >= 0 && (espera -= dt) < 0) { Trocar(EraDe(W, E)); brota = 0; aoTrocar?.Invoke(); aoTrocar = null; } if (dono != E.Owner && dono != -9) Pintar(); recuo = Mathf.Max(0, recuo - dt * 6); if (!Predio) { var bruto = De.Lerp(Para, a) + Desvio; if (tipo is 'g' or 'b' && dt > 0 && bruto.DistanceTo(Pos) < 6) Pos = Pos.Lerp(bruto, 1 - Mathf.Exp(-dt * 8)); else Pos = bruto; } // curva suave em vez de quinas no caminho
         var d = Pos - antes; antes = Pos; float vel = dt > 0 ? d.Length() / dt : 0; passo = Mathf.Lerp(passo, Mathf.Clamp(vel / 3.2f, 0, 1), Mathf.Min(1, dt * 10)); anda += d.Length(); Position = tipo == 'v' ? new(Pos.X, Mathf.Max(0, Terreno.Altura(Pos.X, Pos.Y)), Pos.Y) : tipo == 'n' ? new(Pos.X, Terreno.Nivel + .05f + Mathf.Sin(tempo * 1.1f + E.Id) * .07f, Pos.Y) : Terreno.Chao(Pos.X, Pos.Y);
         if (E.T == K.Port) Position = Position with { Y = .05f };
         if (!Predio)
@@ -297,7 +305,6 @@ public partial class Visao : Node3D
     }
     void PredioVivo(float dt)
     {
-        if (espera >= 0 && (espera -= dt) < 0) { Trocar(EraDe(W, E)); brota = 0; aoTrocar?.Invoke(); aoTrocar = null; }
         if (brota < 1) { brota = Mathf.Min(1, brota + dt / .7f); float k = 1 - Mathf.Pow(1 - brota, 3) * Mathf.Cos(brota * 9); miolo!.Scale = new(1, Mathf.Max(.05f, k), 1); }
         if (andaime != null) { float k = E.Built / 1000f; miolo!.Position = new(0, -(1 - k) * AlturaTotal * .92f, 0); if (E.Done) { andaime.QueueFree(); andaime = null; miolo.Position = default; } }
         bool on = E.Done && (E.Owner < 0 || E.D.Energy >= 0 || W.P[E.Owner].Eff >= 60); if (gira != null && E.Done) switch (E.T) { case K.Radar: if (on) gira.RotateY(dt * .8f); break; case K.Firewall: if (on) gira.RotateY(dt * 1.6f); break; case K.Wind: gira.RotateZ(-dt * (.6f + W.Wind * .16f)); break; case K.OilRig: gira.Rotation = new(Mathf.Sin(tempo * 1.8f) * .22f * (on ? 1 : 0), 0, 0); break; case K.Gate: { bool perto = W.Units.Exists(u => u.Owner == E.Owner && u.Inside == 0 && Math.Abs(u.X - E.X) + Math.Abs(u.Y - E.Y) < 3500); porta = Mathf.Lerp(porta, perto ? 1 : 0, Mathf.Min(1, dt * 5)); gira.Position = new(0, -porta * 2.8f, 0); break; } }
