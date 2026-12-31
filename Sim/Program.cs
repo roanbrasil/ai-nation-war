@@ -24,6 +24,31 @@ if (args.Length > 0 && args[0] == "eras")
     }
     return;
 }
+// "duelo <1ª semente> <partidas> <linhas> [nível]": adversário novo contra o antigo, trocando de lado; "novo ...": novo contra novo; "antigo ...": antigo contra antigo; "facil ...": normal (NOVO) contra fácil (ANTIGO)
+if (args.Length > 0 && args[0] is "duelo" or "novo" or "antigo" or "facil")
+{
+    int d0 = int.Parse(args[1]), lv = args.Length > 4 ? int.Parse(args[4]) : 1; bool fa = args[0] == "facil", du = args[0] == "duelo" || fa;
+    Parallel.For(d0, d0 + int.Parse(args[2]), new ParallelOptions { MaxDegreeOfParallelism = int.Parse(args[3]) }, s =>
+    {
+        int me = s % 2, na = s % N, nb = (s + 1 + s / N % (N - 1)) % N; var w = MapGen.Create((uint)s, [na, nb]); Bot a = new(du ? me : 0, (uint)s, lv), b = new(1, (uint)s, lv); var v = new Cinzas.Antigo.BotAntigo(1 - me, (uint)s, lv); var easy = new Bot(1 - me, (uint)s, 0); var v2 = args[0] == "antigo" ? new Cinzas.Antigo.BotAntigo(me, (uint)s, lv) : null;
+        while (!w.Over && w.Tick < Limit) w.Step((v2 != null ? v2.Think(w).Concat(v.Think(w)) : fa ? a.Think(w).Concat(easy.Think(w)) : du ? a.Think(w).Concat(v.Think(w)) : a.Think(w).Concat(b.Think(w))).ToList());
+        int Hq(int i) => w.Builds.Find(b => b.T == K.Hq && b.Owner == i)?.Hp ?? 0;
+        Console.WriteLine($"{args[0]} {s} {w.Tick / 600.0:F1} {(w.Winner < 0 ? "-" : !du ? $"lado{w.Winner}" : w.Winner == me ? "NOVO" : "ANTIGO")} perdas {w.P[me].Lost}/{w.P[1 - me].Lost} base {Hq(me)}/{Hq(1 - me)} pop {w.P[me].Pop}/{w.P[1 - me].Pop} era {w.P[me].Era}/{w.P[1 - me].Era}");
+    });
+    return;
+}
+// "trava <semente>": numa partida longa, quem derruba o quê, onde a tropa morre e o que falta no estoque
+if (args.Length > 0 && args[0] == "trava")
+{
+    uint s = uint.Parse(args[1]); int na = (int)s % N, nb = (int)((s + 1 + s / N % (N - 1)) % N); var vivos = new Dictionary<int, (int dono, K t, int x, int y)>(); var mortos = new Dictionary<string, int>();
+    Play(s, [na, nb], w =>
+    {
+        if (w.Tick % 5 != 0) return; var ag = w.Units.Where(u => u.Owner is 0 or 1).ToDictionary(u => u.Id, u => (u.Owner, u.T, u.Cx, u.Cy));
+        foreach (var (id, v) in vivos) if (!ag.ContainsKey(id) && !Defs.Of(v.t).IsWorker) { var hs = w.Builds.Where(b => b.T == K.Hq).ToArray(); var mine = hs.FirstOrDefault(b => b.Owner == v.dono); var his = hs.FirstOrDefault(b => b.Owner == 1 - v.dono); if (mine == null || his == null) continue; double A(Entity e) => Math.Sqrt(Math.Pow(e.Cx - v.x, 2) + Math.Pow(e.Cy - v.y, 2)); string q = $"{v.dono} {(A(his) < 25 ? "porta inimiga" : A(mine) < 25 ? "em casa" : "no meio")}"; mortos[q] = mortos.GetValueOrDefault(q) + 1; }
+        vivos = ag; if (w.Tick % 1800 != 0) return; Console.WriteLine($"{w.Tick / 600} min  mortes {string.Join(", ", mortos.OrderBy(m => m.Key).Select(m => m.Key + " " + m.Value))}"); mortos.Clear();
+        for (int i = 0; i < 2; i++) Console.WriteLine($"   {i} era {w.P[i].Era} en {w.P[i].Made}/{w.P[i].Used} op {w.Units.Count(u => u.Owner == i && u.D.IsWorker)} [{string.Join(" ", w.P[i].Res)}] {string.Join(" ", w.Units.Where(u => u.Owner == i && !u.D.IsWorker).GroupBy(u => u.T).Select(g => $"{g.Key}{g.Count()}"))} | {string.Join(" ", w.Builds.Where(b => b.Owner == i && (b.D.Dmg > 0 || b.T is K.Barracks or K.Factory or K.Robotics or K.Airfield)).GroupBy(b => b.T).Select(g => $"{g.Key}{g.Count()}"))}");
+    }); return;
+}
 int n = args.Length > 0 ? int.Parse(args[0]) : 40, j = args.Length > 1 ? int.Parse(args[1]) : 2; uint s0 = args.Length > 2 ? uint.Parse(args[2]) : 1;
 var win = new int[N]; var played = new int[N]; var seat = new int[4]; int open = 0; double min = 0; var made = new long[80]; var era = new double[4]; var sw = System.Diagnostics.Stopwatch.StartNew(); var lk = new object();
 Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = 4 }, g =>

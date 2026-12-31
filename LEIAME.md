@@ -81,3 +81,9 @@ Fumaça, vapor, solda e peças móveis seguem o que o prédio está fazendo: a t
 Cada era do dono dá às construções 15% a mais de resistência (dano dividido por 1,15, 1,30 e 1,45) e às tropas 15% a mais de dano contra construções. Entre lados na mesma era, os dois efeitos se anulam. Dano entre unidades não muda; rebeldes e explosão nuclear ficam de fora. Os números são `EraWall` e `EraSiege` em `Core/Defs.cs`; a conta é `World.Siege`.
 
 Comparar variações com as mesmas sementes: `dotnet run -c Release --project Sim -- eras <partidas> <linhas de execução> 0,0 15,15`. Medido em 2026-12-31 com 24 partidas de 2 nações por variação: 42,0 min sem a regra e 42,5 com ela; só 5 e 4 terminaram antes do limite de 45 minutos.
+
+## Como o adversário ataca
+
+Ele reúne a tropa a uns 11 quadrados da base, sai em grupo, faz os da frente esperarem os atrasados, conta tropas e torres à vista e recua quando a luta está perdida. Na porta inimiga, sem defesa por perto, vai direto ao centro de comando. Guarda material raro para artilharia e canhão de trilho e abre mais fábricas quando sobra ferro. O nível fácil tem menos operários, eras mais tarde e exército limitado. Tudo em `Core/Bot.cs`.
+
+Medido em 2026-12-31 em 24 mapas que não foram usados nos ajustes (sementes 201 a 224, 2 nações, limite de 45 minutos): o antigo terminava 11 partidas, 38,5 min em média; o novo termina 23, 26,0 min. Novo contra antigo: 12 vitórias, 7 derrotas, 5 sem fim. Para repetir: `dotnet run -c Release --project Sim -- novo 201 24 4` (ou `antigo`, `duelo`, `facil`; o quinto número é o nível).

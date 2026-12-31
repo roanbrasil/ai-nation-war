@@ -170,4 +170,24 @@ public class RedeTests
         for (int i = 0; i < 600; i++) { w.Step(bot.Think(w)); melhor = Math.Max(melhor, tq.Hp); }
         Assert.True(melhor > 60, "o tanque não recebeu conserto");
     }
+
+    [Fact]
+    public void Adversario_reune_a_tropa_antes_de_atacar()
+    {
+        var w = MapGen.Create(7, new[] { 0, 1 }); var hq = w.Builds.First(b => b.T == K.Hq && b.Owner == 1); var bot = new Bot(1, 7); int s = hq.Cy > w.Map.H / 2 ? -1 : 1; var t = new List<Entity>();
+        for (int i = 0; i < 4; i++) { t.Add(w.Add(1, K.Rifle, hq.Cx - 6 + i, hq.Cy + 5 * s)); t.Add(w.Add(1, K.Tank, hq.Cx + 4 + i, hq.Cy - 4 * s)); }
+        for (int i = 0; i < 500; i++) w.Step(bot.Think(w));
+        Assert.All(t, a => Assert.True(World.Dist2(a, t[0]) < 14L * 14 * 1000000, $"{a.T} ficou longe do grupo")); Assert.All(t, a => Assert.True(World.Dist2(a, hq) < 25L * 25 * 1000000, "saiu antes da hora"));
+    }
+    [Fact]
+    public void Adversario_derruba_a_base_de_quem_nao_se_defende()
+    {
+        var w = MapGen.Create(3, new[] { 0, 1 }); var bot = new Bot(1, 3); while (!w.Over && w.Tick < 15000) w.Step(bot.Think(w)); Assert.Equal(1, w.Winner);
+    }
+
+    [Fact]
+    public void Adversario_facil_tambem_avanca_de_era()
+    {
+        var w = MapGen.Create(3, new[] { 0, 1 }); var bot = new Bot(1, 3, 0); while (w.P[1].Era == 0 && w.Tick < 12000 && !w.Over) w.Step(bot.Think(w)); Assert.True(w.P[1].Era > 0, "ficou na primeira era");
+    }
 }

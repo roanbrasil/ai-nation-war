@@ -6,9 +6,9 @@ namespace Cinzas.Core
     /// Adversário: segue uma lista de metas, distribui operários pelo que falta e ataca em ondas. Usa as mesmas regras do jogador.
     public sealed class Bot
     {
-        readonly int me, peace, level; readonly Rng rng; int wave = 8, lastWave = 0; int target = -1; readonly List<Command> o = new List<Command>();
+        readonly int me, peace, level; readonly Rng rng; int wave = 8; int target = -1; readonly List<Command> o = new List<Command>();
         /// level 0 fácil, 1 normal, 2 difícil
-        public Bot(int side, uint seed, int level = 1) { me = side; this.level = level; peace = level == 0 ? 9000 : level == 1 ? 6000 : 3600; rng = new Rng(seed + (uint)side * 977); wave = 6 + rng.Next(4); }
+        public Bot(int side, uint seed, int level = 1) { me = side; this.level = level; peace = level == 0 ? 9000 : level == 1 ? 6000 : 3600; rng = new Rng(seed + (uint)side * 977); wave = 8 + 4 * level + rng.Next(4); }
         World w = null!; Player p = null!; Entity hq = null!; readonly int[] saved = new int[11];
         int army0; int Have(K k) { int n = 0; foreach (var b in w.Builds) if (b.Owner == me && b.T == k) n++; return n; }
 
@@ -25,7 +25,7 @@ namespace Cinzas.Core
 
         void Plan(List<Entity> workers, List<Entity> army)
         {
-            int want = (p.Era == 0 ? 14 : p.Era == 1 ? 22 : 30) - (level == 0 ? 6 : 0) + (level == 2 ? 4 : 0); int inQ = 0; foreach (int q in hq.Queue) if (q == (int)K.Worker) inQ++;
+            int want = (p.Era == 0 ? 14 : p.Era == 1 ? 22 : 30) - (level == 0 ? 6 + p.Era * 3 : 0) + (level == 2 ? 4 : 0); int inQ = 0; foreach (int q in hq.Queue) if (q == (int)K.Worker) inQ++;
             if (workers.Count + inQ < want && hq.Queue.Count < 2 && Afford(p.Cost(K.Worker))) { o.Add(new Command(me, Cmd.Train, hq.Id, (int)K.Worker)); Reserve(p.Cost(K.Worker)); }
             int pending = 0; bool housing = false; foreach (var b in w.Builds) if (b.Owner == me && !b.Done) { pending++; housing |= b.T == K.House; if (!workers.Exists(u => u.Order == Order.Build && u.Target == b.Id)) Send(workers, b, 2); }
             foreach (var b in w.Builds) if (b.Owner == me && b.Done && b.Hp < b.D.Hp * 7 / 10 && !workers.Exists(u => u.Order == Order.Build && u.Target == b.Id)) { Send(workers, b, 1); break; }
@@ -34,10 +34,11 @@ namespace Cinzas.Core
             void G(K k, int n) { if (Have(k) < n) goals.Add(k); }
             if (workers.Count >= 5) G(K.Depot, 1); if (workers.Count >= 7) { G(K.Barracks, 1); G(K.Farm, 2); } if (workers.Count >= 10) { G(K.Farm, 3); G(K.Wind, 2); G(K.Turret, 1); }
             if (p.Era >= 1) { if (p.Used + 8 > p.Made) goals.Insert(0, p.Era >= 3 && p.Res[(int)Res.Uranium] > 20 && Have(K.Nuclear) == 0 ? K.Nuclear : p.Res[(int)Res.Oil] > 120 && Have(K.Thermal) < 2 ? K.Thermal : p.Res[(int)Res.Silicon] > 60 ? K.Solar : K.Wind); G(K.OilRig, 1); G(K.Depot, 2); G(K.Factory, 1); G(K.ChipFab, 1); G(K.Robotics, 1); G(K.Refinery, 1); G(K.Lab, 1); G(K.Farm, 5); G(K.OilRig, 2); G(K.Turret, 3); G(K.AntiAir, 1); G(K.Firewall, 1); }
-            if (p.Era >= 2) { G(K.Airfield, 1); G(K.Depot, 3); G(K.Barracks, 2); G(K.Laser, 2); G(K.Radar, 1); G(K.Cyber, 1); G(K.OilRig, 3); G(K.AntiAir, 3); } if (p.Era >= 3) { G(K.Nuclear, 1); G(K.Factory, 2); G(K.Robotics, 2); G(K.Laser, 4); }
-            bool ready = p.Era == 0 ? Have(K.Barracks) > 0 && workers.Count >= 10 : p.Era == 1 ? Have(K.Factory) + Have(K.Robotics) > 0 && Have(K.Refinery) > 0 : p.Era == 2 && Have(K.Airfield) > 0; ready &= p.Era == 0 || army0 >= 2 + p.Era * 2; // juntar para a próxima era vem antes de novas obras
+            if (p.Era >= 2) { G(K.Farm, 7); G(K.Airfield, 1); G(K.Depot, 3); G(K.Barracks, 2); G(K.Laser, 2); G(K.Radar, 1); G(K.Cyber, 1); G(K.OilRig, 3); G(K.AntiAir, 3); } if (p.Era >= 3) { G(K.Nuclear, 1); G(K.Factory, 2); G(K.Robotics, 2); G(K.Laser, 4); }
+            if (p.Era >= 2 && level > 0 && p.Res[(int)Res.Iron] > 700) { G(K.Barracks, 3); G(K.Factory, 3); G(K.Robotics, 3); } // ferro sobrando vira mais fábrica
+            bool ready = p.Era == 0 ? Have(K.Barracks) > 0 && workers.Count >= (level == 0 ? 7 : 10) : p.Era == 1 ? Have(K.Factory) + Have(K.Robotics) > 0 && Have(K.Refinery) > 0 : p.Era == 2 && Have(K.Airfield) > 0; ready &= p.Era == 0 || army0 >= 2 + p.Era * 2; // juntar para a próxima era vem antes de novas obras
            
-            if (ready && !hq.Queue.Contains(Tech.Era)) { var c = Defs.EraCost[p.Era]; if (p.Can(c)) o.Add(new Command(me, Cmd.Train, hq.Id, Tech.Era)); else Reserve(c); }
+            if (level == 0 && w.Tick < 5000 + p.Era * 7000) ready = false; if (ready && !hq.Queue.Contains(Tech.Era)) { var c = Defs.EraCost[p.Era]; if (p.Can(c)) o.Add(new Command(me, Cmd.Train, hq.Id, Tech.Era)); else Reserve(c); }
             int[] food = new int[11]; if (p.Era > 0 && army0 < 6 + p.Era * 6) { food[0] = 60; food[3] = 60; Reserve(food); } // guarda o mínimo para tropa
             int tries = 0; foreach (var k in goals) { var c = p.Cost(k); if (tries++ < 2 && !Afford(c)) { Reserve(c); continue; } if (!Afford(c)) continue; if (Place(k, workers)) { Reserve(c); if (++pending >= 3) break; } }
             var lab = w.Builds.Find(b => b.Owner == me && b.T == K.Lab && b.Done && b.Queue.Count == 0); if (lab != null) { int t = Tech.Weapon + (w.Tick / 10 + me) % 3; if (w.Offers(lab, t) && Afford(p.ItemCost(t))) o.Add(new Command(me, Cmd.Train, lab.Id, t)); }
@@ -66,9 +67,13 @@ namespace Cinzas.Core
         static readonly K[] mix = { K.Humanoid, K.Rifle, K.Tank, K.Spider, K.Rocket, K.Rifle, K.HeavyBot, K.Artillery, K.Gunship, K.Dog, K.Medic, K.Tank, K.Siege, K.Drone, K.Fighter, K.Rocket }; int next;
         void Military()
         {
-            foreach (var b in w.Builds) { if (b.Owner != me || !b.Done || b.Queue.Count > (level == 2 ? 1 : 0) || b.T != K.Barracks && b.T != K.Factory && b.T != K.Robotics && b.T != K.Airfield) continue; for (int i = 0; i < mix.Length; i++) { var k = mix[(next + i) % mix.Length]; if (!w.Offers(b, (int)k) || !Afford(p.Cost(k)) || k == K.Medic && w.Count(me, k) >= 3) continue; o.Add(new Command(me, Cmd.Train, b.Id, (int)k)); Reserve(p.Cost(k)); next += i + 1; break; } }
+            if (level == 0 && army0 >= 8 + p.Era * 3) return; // fácil: exército pequeno, para dar tempo de aprender
+            // guarda o material raro para as armas que alcançam mais longe que as torres
+            K far = level == 0 ? K.Rifle : p.Era >= 3 && w.Count(me, K.Siege) < 4 ? K.Siege : p.Era >= 2 && w.Count(me, K.Artillery) < 4 ? K.Artillery : K.Rifle;
+            if (far != K.Rifle) { var c = p.Cost(far); var home = w.Builds.Find(b => b.Owner == me && b.Done && b.Queue.Count < 2 && w.Offers(b, (int)far)); if (home != null && Afford(c)) { o.Add(new Command(me, Cmd.Train, home.Id, (int)far)); Reserve(c); } else if (home != null) foreach (var x in new[] { Res.Gold, Res.Graphene, Res.Chips, Res.Uranium }) saved[(int)x] += c[(int)x]; }
+            foreach (var b in w.Builds) { if (b.Owner != me || !b.Done || b.Queue.Count > (level == 2 || level == 1 && p.Res[(int)Res.Iron] > 700 ? 1 : 0) || b.T != K.Barracks && b.T != K.Factory && b.T != K.Robotics && b.T != K.Airfield) continue; for (int i = 0; i < mix.Length; i++) { var k = mix[(next + i) % mix.Length]; if (!w.Offers(b, (int)k) || !Afford(p.Cost(k)) || k == K.Medic && w.Count(me, k) >= 3) continue; o.Add(new Command(me, Cmd.Train, b.Id, (int)k)); Reserve(p.Cost(k)); next += i + 1; break; } }
         }
-        static readonly int[][] share = { new[] { 40, 30, 12, 12, 6, 0, 0, 0, 0, 0, 0 }, new[] { 25, 13, 8, 27, 11, 10, 6, 0, 0, 0, 0 }, new[] { 22, 9, 6, 33, 12, 12, 7, 0, 0, 0, 0 }, new[] { 19, 6, 4, 39, 13, 11, 6, 0, 0, 5, 0 } };
+        static readonly int[][] share = { new[] { 40, 30, 12, 12, 6, 0, 0, 0, 0, 0, 0 }, new[] { 25, 13, 8, 27, 11, 10, 6, 0, 0, 0, 0 }, new[] { 27, 9, 6, 28, 12, 10, 8, 0, 0, 0, 0 }, new[] { 28, 6, 3, 28, 12, 10, 9, 0, 0, 4, 0 } };
         void Work(List<Entity> ws)
         {
             var n = new int[11]; int total = 0; foreach (var u in ws) if (u.Order == Order.Gather) { n[(int)u.CarryRes]++; total++; } int moved = 0;
@@ -88,17 +93,55 @@ namespace Cinzas.Core
         readonly Dictionary<int, int> bad = new Dictionary<int, int>(); // região -> tick até quando evitar
         bool Danger(Entity x) => bad.TryGetValue(x.Cy / 8 * 32 + x.Cx / 8, out int t) && t > w.Tick;
         void Explore(Entity s) { for (int i = 0; i < 12; i++) { int r = 14 + w.Tick / 60, x = hq.Cx + rng.Next(2 * r + 1) - r, y = hq.Cy + rng.Next(2 * r + 1) - r; if (w.Map.Free(x, y) && !w.Map.Water[y * w.Map.W + x] && w.See(me, x, y) == 0) { o.Add(new Command(me, Cmd.Move, s.Id, x, y)); return; } } }
+        // Exército: junta perto da base, sai em bloco, espera os atrasados no caminho e recua quando a luta está perdida.
+        readonly HashSet<int> strike = new HashSet<int>(); int strike0, stageX = -1, stageY;
+        static long Cells(int n) => (long)n * n * World.Tile * World.Tile;
+        long ToStage(Entity e) { long dx = e.X - stageX * (long)World.Tile, dy = e.Y - stageY * (long)World.Tile; return dx * dx + dy * dy; }
+        void Go(Entity a, Cmd c, int x, int y) => o.Add(new Command(me, c, a.Id, x, y));
+        /// Ponto de reunião: chão livre a uns 11 quadrados da base, na direção do meio do mapa.
+        void Stage()
+        {
+            int mx = w.Map.W / 2, my = w.Map.H / 2, dx = mx - hq.Cx, dy = my - hq.Cy, m = Math.Max(1, Math.Max(Math.Abs(dx), Math.Abs(dy))); int bx = hq.Cx + dx * 11 / m, by = hq.Cy + dy * 11 / m; stageX = hq.Cx; stageY = hq.Cy + 4 * Math.Sign(dy);
+            for (int r = 0; r < 8; r++) for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) { int x = bx + i, y = by + j; if (Math.Max(Math.Abs(i), Math.Abs(j)) != r || !w.Map.In(x, y) || !w.Map.Free(x, y) || w.Map.Water[y * w.Map.W + x]) continue; stageX = x; stageY = y; return; }
+        }
         void Fight(List<Entity> army)
         {
-            // quem já está na porta do inimigo não espera reforço
-            if (target >= 0 && w.P[target].Alive) { var h = w.Builds.Find(b => b.Owner == target && b.T == K.Hq); if (h != null) foreach (var a in army) if (a.Order == Order.Idle && a.D.Dmg > 0 && World.Dist2(a, h) < 24L * 24 * 1000000) o.Add(new Command(me, w.CanHit(a, h) ? Cmd.Attack : Cmd.March, a.Id, w.CanHit(a, h) ? h.Id : h.Cx, h.Cy + (h.Cy < w.Map.H / 2 ? 3 : -4))); }
-            Entity? threat = null; foreach (var u in w.Units) if (u.Owner >= 0 && u.Owner != me && u.D.Dmg > 0 && w.Sees(me, u) && World.Dist2(hq, u) < 20L * 20 * 1000000) { threat = u; break; }
-            if (threat != null) { { foreach (var a in army) if (a.Order == Order.Idle && World.Dist2(a, threat) < 900000000) o.Add(new Command(me, Cmd.March, a.Id, threat.Cx, threat.Cy)); if (army.Count < 30) return; } }
-            int idle = 0, val = 0; foreach (var a in army) if (a.Order == Order.Idle && World.Dist2(a, hq) < 40L * 40 * 1000000) { idle++; val += a.D.Pop; } if (w.Tick < peace || val < wave && p.Pop < World.MaxPop - 6 || idle == 0) return;
-            if (target < 0 || !w.P[target].Alive) { target = -1; long bd = long.MaxValue; foreach (var b in w.Builds) if (b.T == K.Hq && b.Owner != me && World.Dist2(hq, b) + rng.Next(2000) * 1000000L is var d && d < bd) { bd = d; target = b.Owner; } } if (target < 0) return;
-            var goal = w.Builds.Find(b => b.Owner == target && b.T == K.Hq); if (goal == null) { target = -1; return; } bool near = false; foreach (var a in army) near |= World.Dist2(a, goal) < 14L * 14 * 1000000;
-            foreach (var a in army) if (a.Order == Order.Idle) o.Add(World.Dist2(a, goal) < 16L * 16 * 1000000 && w.CanHit(a, goal) ? new Command(me, Cmd.Attack, a.Id, goal.Id) : new Command(me, Cmd.March, a.Id, goal.Cx + rng.Next(5) - 2, goal.Cy + rng.Next(2) * 6 - 3));
-            if (w.Tick - lastWave > 300) { wave = Math.Min(30, wave + 3 + level); lastWave = w.Tick; if (rng.Next(3) == 0) target = -1; }
+            if (stageX < 0 || w.Tick % 600 < 10) Stage(); strike.RemoveWhere(id => w.Get(id) == null);
+            if (target < 0 || !w.P[target].Alive) { target = -1; long bd = long.MaxValue; foreach (var b in w.Builds) if (b.T == K.Hq && b.Owner != me && b.Owner != w.Rebel) { long d = World.Dist2(hq, b) + rng.Next(2000) * 1000000L; if (d < bd) { bd = d; target = b.Owner; } } }
+            var goal = target < 0 ? null : w.Builds.Find(b => b.Owner == target && b.T == K.Hq); int gy = goal == null ? 0 : goal.Cy + (goal.Cy < w.Map.H / 2 ? 3 : -4);
+            Entity? threat = null; int danger = 0; foreach (var u in w.Units) if (u.Owner >= 0 && u.Owner != me && u.D.Dmg > 0 && !u.D.IsWorker && World.Dist2(hq, u) < Cells(20) && w.Sees(me, u)) { threat ??= u; danger += u.D.Pop; }
+            var group = new List<Entity>(); var home = new List<Entity>(); int force = 0; foreach (var a in army) if (strike.Contains(a.Id)) { group.Add(a); force += a.D.Pop; } else home.Add(a);
+            if (threat != null) foreach (var a in home) if (a.Order == Order.Idle || a.Order == Order.March && (w.Tick / 10 + a.Id) % 5 == 0) Go(a, Cmd.March, threat.Cx, threat.Cy);
+            if (goal == null) return;
+            if (group.Count > 0)
+            {
+                var ds = group.Select(a => World.Dist2(a, goal)).OrderBy(d => d).ToList(); long med = ds[ds.Count / 2]; int mid = (int)Math.Sqrt(med / 1e6), foes = 0; var core = group.OrderBy(a => Math.Abs(World.Dist2(a, goal) - med)).ThenBy(a => a.Id).First();
+                foreach (var u in w.Units) if (u.Owner == target && u.D.Dmg > 0 && !u.D.IsWorker && World.Dist2(core, u) < Cells(15) && w.Sees(me, u)) foes += u.D.Pop;
+                foreach (var b in w.Builds) if (b.Owner == target && b.Done && b.D.Dmg > 0 && b.T != K.AntiAir && World.Dist2(core, b) < Cells(13) && w.Sees(me, b)) foes += b.T == K.Laser ? 7 : 4;
+                bool lost = force * 3 < strike0 && mid > 9 || foes > force * 8 / 5 && mid > 14;
+                if (lost) { foreach (var a in group) Go(a, Cmd.Move, stageX, stageY); strike.Clear(); }
+                else
+                {
+                    var guns = new List<Entity>(); foreach (var l in new[] { w.Units, w.Builds }) foreach (var e in l) if (e.Owner == target && e.D.Dmg > 0 && !e.D.IsWorker && e.Id != goal.Id && World.Dist2(e, goal) < Cells(26) && w.Sees(me, e)) guns.Add(e);
+                    foreach (var a in group)
+                    {
+                        long d = World.Dist2(a, goal);
+                        if (level > 0 && d < Cells(20) && a.D.Dmg > 0 && w.CanHit(a, goal)) // na porta: sem defesa por perto vai direto ao centro de comando, sem parar em casas e muros
+                        {
+                            bool armed = guns.Exists(g => World.Dist2(a, g) < Cells(Math.Max(8, a.D.Range + 1)) && w.CanHit(a, g));
+                            if (!armed && a.Order != Order.Attack) o.Add(new Command(me, Cmd.Attack, a.Id, goal.Id)); else if (armed && a.Order != Order.March) Go(a, Cmd.March, goal.Cx + rng.Next(5) - 2, gy); continue;
+                        }
+                        bool ahead = level > 0 && mid > 22 && d < Cells(mid - 6);
+                        if (ahead) { if (a.Order == Order.March && d < Cells(mid - 8)) o.Add(new Command(me, Cmd.Stop, a.Id)); }
+                        else if (a.Order == Order.Idle) { if (d < Cells(16) && w.CanHit(a, goal)) o.Add(new Command(me, Cmd.Attack, a.Id, goal.Id)); else Go(a, Cmd.March, goal.Cx + rng.Next(5) - 2, gy); }
+                    }
+                }
+            }
+            if (threat != null && danger * 2 > force) return;
+            int ready = 0; foreach (var a in home) { long d = ToStage(a); if (d < Cells(12)) ready += a.D.Pop; if (a.Order == Order.Idle && d > Cells(7) && (w.Tick / 10 + a.Id) % 4 == 0) Go(a, Cmd.March, stageX + rng.Next(5) - 2, stageY + rng.Next(5) - 2); }
+            bool full = p.Pop >= World.MaxPop - 6; if (w.Tick < peace || ready == 0 || (group.Count == 0 ? ready < wave && !full : ready < Math.Max(8, force / 2))) return;
+            if (group.Count == 0) { strike0 = 0; wave = Math.Min(level == 0 ? 12 : 24 + 12 * level, wave + 4 + 2 * level); }
+            foreach (var a in home) if (ToStage(a) < Cells(12)) { strike.Add(a.Id); strike0 += a.D.Pop; Go(a, Cmd.March, goal.Cx + rng.Next(5) - 2, gy); }
         }
     }
 }
