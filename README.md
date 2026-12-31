@@ -52,6 +52,8 @@ Colonies uses no dice. Production follows a shuffled queue that every player can
 
 Every match starts in the Age of Survival, on foot. Advance the age at the command center (the star button), then build the vehicle factory, the robotics center and, one age later, the air base. Press **U** during a match to see every unit, its age and the building that makes it.
 
+The population limit is 250. At the limit you can keep ordering units: they wait in the queue and start when there is room.
+
 Some buildings also take orders: select the chip factory, graphene refinery, oil rig, farm or depot and choose a batch to make.
 
 ## Start with the mini game

@@ -165,7 +165,7 @@ Install the Godot 4.8 .NET export templates in `~/.local/share/godot/export_temp
 
 ```bash
 ./empacotar.sh linux windows servidor     # exports to pacotes/
-instalador/gerar.sh 0.3.0                 # installers and SHA256SUMS.txt in pacotes/release/
+instalador/gerar.sh 0.3.1                 # installers and SHA256SUMS.txt in pacotes/release/
 ```
 
 If NSIS is not on your PATH, set `MAKENSIS` and `NSISDIR`. Compressing the Windows installer takes a few minutes. The version also appears in `Game/export_presets.cfg`.
