@@ -1,0 +1,86 @@
+diff --git a/tutorial/Regras/Mundo.cs b/tutorial/Regras/Mundo.cs
+index a2d4444..e2a96e4 100644
+--- a/tutorial/Regras/Mundo.cs
++++ b/tutorial/Regras/Mundo.cs
+@@ -50,6 +50,7 @@ public sealed class Mundo
+         foreach (var p in Pecas.ToArray()) Agir(p, dano);
+         foreach (var (id, d) in dano) if (Achar(id) is { } alvo) alvo.Vida -= d;   // todos atiram, depois todos caem
+         Pecas.RemoveAll(p => p.Vida <= 0);
++        Afastar();
+         if (Centro(0) == null) Vencedor = 1; else if (Centro(1) == null) Vencedor = 0;
+         Olhar(); Tick++;
+     }
+@@ -106,6 +107,24 @@ public sealed class Mundo
+         p.Carga++; p.Espera = 5; if (--arvore.Vida <= 0) Pecas.Remove(arvore);
+     }
+ 
++    /// Quem está perto demais dá um passinho para o lado. Calcula todos os empurrões antes de mover alguém.
++    void Afastar()
++    {
++        const int espaco = 500, forca = 60; var anda = Pecas.Where(p => p.Anda).ToList(); var dx = new int[anda.Count]; var dy = new int[anda.Count];
++        for (int i = 0; i < anda.Count; i++)
++            for (int j = i + 1; j < anda.Count; j++)
++            {
++                int x = anda[i].X - anda[j].X, y = anda[i].Y - anda[j].Y; if (Math.Abs(x) + Math.Abs(y) >= espaco) continue;
++                if (x == 0 && y == 0) { x = anda[i].Id % 2 == 0 ? 1 : -1; y = anda[j].Id % 3 - 1; }   // exatamente em cima: desempata pelo número
++                int s = Math.Abs(x) + Math.Abs(y); dx[i] += x * forca / s; dy[i] += y * forca / s; dx[j] -= x * forca / s; dy[j] -= y * forca / s;
++            }
++        for (int i = 0; i < anda.Count; i++)
++        {
++            var p = anda[i]; int x = p.X + Math.Clamp(dx[i], -forca, forca), y = p.Y + Math.Clamp(dy[i], -forca, forca);
++            if (Livre(x / Casa, y / Casa) && x >= 0 && y >= 0) { p.X = x; p.Y = y; }
++        }
++    }
++
+     public static int Dist(Peca a, Peca b) => Math.Max(Math.Abs(a.Cx - b.Cx), Math.Abs(a.Cy - b.Cy));
+ 
+     void Olhar()
+diff --git a/tutorial/Regras/Partida.cs b/tutorial/Regras/Partida.cs
+index 435d15e..2dfdb76 100644
+--- a/tutorial/Regras/Partida.cs
++++ b/tutorial/Regras/Partida.cs
+@@ -3,7 +3,7 @@ namespace Mini;
+ /// Uma partida é a semente mais as ordens de cada tick. Isso basta para salvar, rever e jogar em rede.
+ public sealed class Partida
+ {
+-    public const string Marca = "MINI1";                           // mudou regra, mapa ou robô? mude aqui
++    public const string Marca = "MINI2";                           // mudou regra, mapa ou robô? mude aqui
+     public readonly Mundo M; readonly uint semente; readonly Robo[] robos; readonly List<string> linhas = new();
+     public Partida(uint semente, params Robo[] robos) { this.semente = semente; this.robos = robos; M = new Mundo(semente); }
+ 
+diff --git a/tutorial/Testes/RegrasTestes.cs b/tutorial/Testes/RegrasTestes.cs
+index a201aca..cee716e 100644
+--- a/tutorial/Testes/RegrasTestes.cs
++++ b/tutorial/Testes/RegrasTestes.cs
+@@ -84,4 +84,31 @@ public class RegrasTestes
+         Assert.Equal(p.M.Digital(), Partida.Rever(p.Salvar()).Digital());
+         Assert.Throws<InvalidDataException>(() => Partida.Rever(p.Salvar().Replace(Partida.Marca, "MINI0")));
+     }
++
++    [Fact]
++    public void Dois_soldados_iguais_caem_juntos()
++    {
++        var m = new Mundo(1); var a = Meu(m, Tipo.Soldado); var b = m.Por(Tipo.Soldado, 1, a.Cx + 2, a.Cy);
++        a.Vida = b.Vida = a.F.Dano;                                // um tiro derruba qualquer um dos dois
++        Roda(m, 5, new Comando(0, Ordem.Atacar, a.Id, b.Id), new Comando(1, Ordem.Atacar, b.Id, a.Id));
++        Assert.Null(m.Achar(a.Id)); Assert.Null(m.Achar(b.Id));
++    }
++
++    [Fact]
++    public void Tropa_parada_nao_fica_empilhada()
++    {
++        var m = new Mundo(1); m.Pecas.RemoveAll(p => p.Lado == Mundo.Neutro);
++        var tropa = Enumerable.Range(0, 6).Select(_ => m.Por(Tipo.Soldado, 0, 12, 12)).ToList();
++        Roda(m, 100);
++        foreach (var a in tropa) foreach (var b in tropa.Where(b => b.Id > a.Id))
++            Assert.True(Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y) >= 400, $"{a.Id} e {b.Id} no mesmo lugar");
++    }
++
++    [Fact]
++    public void Afastar_nao_empurra_para_dentro_de_pedra()
++    {
++        var m = new Mundo(1); m.Pecas.RemoveAll(p => p.Lado == Mundo.Neutro); m.Por(Tipo.Pedra, Mundo.Neutro, 13, 12); m.Por(Tipo.Pedra, Mundo.Neutro, 11, 12);
++        for (int i = 0; i < 6; i++) m.Por(Tipo.Soldado, 0, 12, 12);
++        for (int i = 0; i < 200; i++) { m.Passo([]); Assert.All(m.Pecas.Where(p => p.Anda), p => Assert.True(m.Livre(p.Cx, p.Cy), $"tick {m.Tick}: peça {p.Id} dentro de obstáculo")); }
++    }
+ }

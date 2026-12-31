@@ -27,6 +27,8 @@ cd ../Sim && dotnet run -c Release -- 1 40        # 80 bot-versus-bot matches
 cd ../Jogo && dotnet build && godot --path .      # left click selects, right click orders, O and S train
 ```
 
+`tutorial/melhorias/separacao.patch` is the worked improvement from the article (units stop overlapping). Apply it from the repository root with `git apply tutorial/melhorias/separacao.patch`.
+
 ## Repository layout
 
 | Folder | Contents |
