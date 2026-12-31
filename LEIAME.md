@@ -75,3 +75,9 @@ Fumaça, vapor, solda e peças móveis seguem o que o prédio está fazendo: a t
 - Pontos de saída: `Fumo` em `Game/src/Visao.cs`. `Art/predios_hd.py` imprime a posição das chaminés (linhas `CHAMINES`).
 - Efeito: `Sopro` em `Game/src/Efeitos.cs`.
 - Conferir: `PLACA=1 LIM=170 ./foto.sh 1280x720 vida:<pasta>`. Custo com e sem fumaça na mesma partida: `AINW_FUMO=1 PLACA=1 LIM=170 ./foto.sh 1920x1080 fps:9000`.
+
+## Eras na luta
+
+Cada era do dono dá às construções 15% a mais de resistência (dano dividido por 1,15, 1,30 e 1,45) e às tropas 15% a mais de dano contra construções. Entre lados na mesma era, os dois efeitos se anulam. Dano entre unidades não muda; rebeldes e explosão nuclear ficam de fora. Os números são `EraWall` e `EraSiege` em `Core/Defs.cs`; a conta é `World.Siege`.
+
+Comparar variações com as mesmas sementes: `dotnet run -c Release --project Sim -- eras <partidas> <linhas de execução> 0,0 15,15`. Medido em 2026-12-31 com 24 partidas de 2 nações por variação: 42,0 min sem a regra e 42,5 com ela; só 5 e 4 terminaram antes do limite de 45 minutos.

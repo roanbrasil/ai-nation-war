@@ -60,6 +60,8 @@ namespace Cinzas.Core
         public static string Rank(K k, int r) => HasLevel(Of(k)) ? $"Nível {r+1}/5" : (Of(k).Class == Kls.Robot || k == K.Drone ? robot : human)[r];
         public static readonly int[][] EraCost = { C(food: 250, wood: 200, stone: 80), C(food: 300, iron: 260, gold: 180), C(food: 350, iron: 320, gold: 280, graphene: 70) };
         public static readonly int[] EraTime = { 350, 500, 650 };
+        /// Por era do dono: quanto a construção resiste a mais e quanto a tropa bate mais forte em construções, em %.
+        public static readonly int[] EraWall = { 0, 15, 30, 45 }, EraSiege = { 0, 15, 30, 45 };
         public static int[] TechCost(int tech, int level) => tech == Tech.Key ? C(gold: 150, graphene: 40, uranium: 15, chips: 40) : tech == Tech.Gather ? C(wood: 120 * (level + 1), gold: 90 * (level + 1)) : C(iron: 150 * (level + 1), gold: 110 * (level + 1), silicon: 70 * (level + 1));
         public static int[] C(int food = 0, int wood = 0, int stone = 0, int iron = 0, int gold = 0, int silicon = 0, int graphite = 0, int graphene = 0, int oil = 0, int uranium = 0, int chips = 0) => new[] { food, wood, stone, iron, gold, silicon, graphite, graphene, oil, uranium, chips };
 

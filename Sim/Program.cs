@@ -9,6 +9,21 @@ if (args.Length > 0 && args[0] == "olhar") { int at = int.Parse(args[2]); var w 
     for (int y = 60; y < 112; y++) { for (int x = 0; x < 60; x++) { var e = w.Nodes.Find(n => n.Cx == x && n.Cy == y)?.T; var h = w.Builds.Find(n => x >= n.Ox && y >= n.Oy && x < n.Ox + n.D.Size && y < n.Oy + n.D.Size); Console.Write(h != null ? h.T.ToString()[0] : w.Map.Water[y * 112 + x] ? '~' : e == null ? '.' : e == K.Tree ? 't' : '$'); } Console.WriteLine(); } return; }
 if (args.Length > 0 && args[0] == "lado") { foreach (int t in new[] { 3000, 6000 }) { var q = new double[2, 7]; Parallel.For(1, 25, new ParallelOptions { MaxDegreeOfParallelism = 4 }, s => { var w = MapGen.Create((uint)s, [5, 5]); Bot a = new(0, (uint)s), b = new(1, (uint)s); while (w.Tick < t && !w.Over) w.Step(a.Think(w).Concat(b.Think(w)).ToList()); lock (q) for (int i = 0; i < 2; i++) { q[i, 0] += w.P[i].Era; q[i, 1] += w.P[i].Pop; q[i, 2] += w.P[i].Lost; q[i, 3] += w.P[i].Killed; q[i, 4] += w.P[i].Res.Sum(); q[i, 5] += w.Builds.Count(b => b.Owner == i); q[i, 6] += w.Units.Count(u => u.Owner == i && u.D.IsWorker); } }); for (int i = 0; i < 2; i++) Console.WriteLine($"{t} lado {i}: era {q[i, 0] / 24:F2} pop {q[i, 1] / 24:F1} perdas {q[i, 2] / 24:F1} abates {q[i, 3] / 24:F1} estoque {q[i, 4] / 24:F0} prédios {q[i, 5] / 24:F1} operários {q[i, 6] / 24:F1}"); } return; }
 if (args.Length > 0 && args[0] == "tropa") { var sw0 = System.Diagnostics.Stopwatch.StartNew(); Play(uint.Parse(args[1]), [0, 1], w => { if (w.Tick % 900 != 0) return; Console.Write($"{w.Tick / 600.0:F1} min {sw0.ElapsedMilliseconds} ms"); for (int i = 0; i < 2; i++) { var h = w.Builds.Find(b => b.T == K.Hq && b.Owner == 1 - i); var a = w.Units.Where(u => u.Owner == i && !u.D.IsWorker && u.T != K.Scout).ToList(); Console.Write($" | {i}: tropa {a.Count} perto {(h == null ? 0 : a.Count(u => World.Dist2(u, h) < 324_000_000))} base inimiga {h?.Hp} era {w.P[i].Era} mortes {w.P[i].Lost} {string.Join(" ", a.GroupBy(u => u.Order).Select(g => $"{g.Key}:{g.Count()}"))} fe {w.P[i].Res[3]} ouro {w.P[i].Res[4]}"); } Console.WriteLine(); }); return; }
+// "eras <partidas> <linhas de execução> <defesa,cerco> [<defesa,cerco>...]": as mesmas partidas em cada variação, em % por era; uma linha por partida
+if (args.Length > 0 && args[0] == "eras")
+{
+    int q = int.Parse(args[1]);
+    foreach (var v in args.Skip(3))
+    {
+        var x = v.Split(',').Select(int.Parse).ToArray(); for (int i = 0; i < 4; i++) { Defs.EraWall[i] = x[0] * i; Defs.EraSiege[i] = x[1] * i; }
+        Parallel.For(1, q + 1, new ParallelOptions { MaxDegreeOfParallelism = int.Parse(args[2]) }, s =>
+        {
+            int first = -1, gap = 0; var w = Play((uint)s, [s % N, (s + 1 + s / N % (N - 1)) % N], w => { if (first < 0 && Math.Max(w.P[0].Era, w.P[1].Era) >= 2) first = w.P[0].Era > w.P[1].Era ? 0 : 1; if (w.P[0].Era != w.P[1].Era) gap++; });
+            Console.WriteLine($"{v} {s} {w.Tick / 600.0:F1} {(w.Over ? 1 : 0)} {(w.Winner < 0 ? -1 : w.Winner == first ? 1 : 0)} {w.Winner} {gap / 600.0:F1} {w.P[0].Era} {w.P[1].Era}");
+        });
+    }
+    return;
+}
 int n = args.Length > 0 ? int.Parse(args[0]) : 40, j = args.Length > 1 ? int.Parse(args[1]) : 2; uint s0 = args.Length > 2 ? uint.Parse(args[2]) : 1;
 var win = new int[N]; var played = new int[N]; var seat = new int[4]; int open = 0; double min = 0; var made = new long[80]; var era = new double[4]; var sw = System.Diagnostics.Stopwatch.StartNew(); var lk = new object();
 Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = 4 }, g =>

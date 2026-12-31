@@ -4,6 +4,20 @@ public class WorldTests
     static World Vazio(int lados = 2) { var w = new World(new Map(40, 30), Enumerable.Range(0, lados).Select(_ => 3).ToArray()); foreach (var p in w.P) { for (int i = 0; i < 11; i++) p.Res[i] = 1000; p.Era = 3; Array.Fill(p.Vis, (byte)1); } w.Add(0, K.Hq, 2, 2); w.Add(1, K.Hq, 34, 24); return w; }
     static void Roda(World w, int n, params Command[] c) { w.Step(c); for (int i = 1; i < n; i++) w.Step([]); }
     static List<ulong> Joga(uint s, int n, int ticks = 4000) { var w = MapGen.Create(s, Enumerable.Range(0, n).ToArray()); var b = Enumerable.Range(0, n).Select(i => new Bot(i, s)).ToArray(); var h = new List<ulong>(); while (w.Tick < ticks) { w.Step(b.SelectMany(x => x.Think(w)).ToList()); if (w.Tick % 50 == 0) h.Add(w.Hash()); } return h; }
+    /// Vida que um tiro de tanque tira do alvo, com cada lado numa era.
+    static int Tiro(K alvo, int eraAtaca, int eraDefende)
+    {
+        var w = Vazio(); w.P[0].Era = eraAtaca; w.P[1].Era = eraDefende; var a = w.Add(0, K.Tank, 14, 14); var b = w.Add(1, alvo, 17, 14); int hp = b.Hp; w.Step([new Command(0, Cmd.Attack, a.Id, b.Id)]); for (int i = 0; i < 40 && b.Hp == hp; i++) w.Step([]); return hp - b.Hp;
+    }
+    [Fact]
+    public void Era_do_dono_deixa_a_construcao_mais_resistente()
+    {
+        for (int e = 1; e < 4; e++) Assert.True(Tiro(K.Barracks, 0, e) < Tiro(K.Barracks, 0, e - 1), $"era {e}"); int cheio = Defs.Of(K.Tank).Dmg * Defs.Of(K.Tank).VsBld / 100;
+        Assert.Equal(cheio, Tiro(K.Barracks, 0, 0)); Assert.Equal(cheio * 100 / (100 + Defs.EraWall[3]), Tiro(K.Barracks, 0, 3)); Assert.Equal(cheio * 100 / (100 + Defs.EraWall[3]), Tiro(K.Wall, 0, 3));
+    }
+    [Fact] public void Era_de_quem_ataca_pesa_contra_construcao() { for (int e = 1; e < 4; e++) Assert.True(Tiro(K.Barracks, e, 0) > Tiro(K.Barracks, e - 1, 0), $"era {e}"); }
+    [Fact] public void Era_nao_muda_o_dano_entre_unidades() { Assert.Equal(Tiro(K.HeavyBot, 0, 0), Tiro(K.HeavyBot, 3, 0)); Assert.Equal(Tiro(K.HeavyBot, 0, 0), Tiro(K.HeavyBot, 0, 3)); }
+    [Fact] public void Rebelde_nao_ganha_bonus_de_era() { var w = Vazio(); w.P[1].Era = 0; var r = w.Add(w.Rebel, K.Tank, 10, 10); var q = w.Add(1, K.House, 14, 14); Assert.Equal(60, w.Siege(r, q, 60)); }
 
     [Theory, InlineData(1u, 2), InlineData(2u, 4)] public void Mesma_semente_da_a_mesma_partida(uint s, int n) => Assert.Equal(Joga(s, n), Joga(s, n));
     [Fact] public void Mapa_e_igual_para_todos_os_cantos()

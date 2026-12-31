@@ -225,10 +225,13 @@ namespace Cinzas.Core
         void Fire(Entity e, Entity t)
         {
             long d = Dist2(e, t); int r = e.D.Range * Tile; if (e.D.Range <= 2) r = Math.Max(r, Tile * 3 / 2); if (d > (long)r * r) { GoTo(e, t); return; } if (d < (long)e.D.MinRange * Tile * e.D.MinRange * Tile) { if (e.Order == Order.Attack) e.Order = Order.Idle; return; }
-            if (e.Cool > 0) return; e.Cool = e.D.Cool; e.ShotAt = t.Id; e.Fired = true; int w = e.D.Dmg * (100 + 12 * e.Rank + (e.Owner >= 0 && e.Owner != Rebel ? 12 * P[e.Owner].Weapon : 0)) / 100; Hit(t, Math.Max(1, w * e.D.Vs(t.D.Class) / 100), e);
+            if (e.Cool > 0) return; e.Cool = e.D.Cool; e.ShotAt = t.Id; e.Fired = true; int w = e.D.Dmg * (100 + 12 * e.Rank + (e.Owner >= 0 && e.Owner != Rebel ? 12 * P[e.Owner].Weapon : 0)) / 100; Hit(t, Math.Max(1, Siege(e, t, w * e.D.Vs(t.D.Class) / 100)), e);
             if (e.D.Splash > 0 && t.D.Layer != Layer.Air) { Grid1(t, e, w); }
         }
-        void Grid1(Entity t, Entity e, int w) => Near(t, e.D.Splash, o => { if (Hostile(e.Owner, o.Owner) && o.D.Layer != Layer.Air && CanHit(e, o)) Hit(o, w * e.D.Vs(o.D.Class) / 250, e); });
+        void Grid1(Entity t, Entity e, int w) => Near(t, e.D.Splash, o => { if (Hostile(e.Owner, o.Owner) && o.D.Layer != Layer.Air && CanHit(e, o)) Hit(o, Siege(e, o, w * e.D.Vs(o.D.Class) / 250), e); });
+        /// Dano em construção: a era de quem ataca aumenta, a era de quem defende diminui. Bichos e rebeldes não têm era.
+        public int Siege(Entity e, Entity t, int n) => t.D.IsBuilding ? n * (100 + EraOf(e, Defs.EraSiege)) / (100 + EraOf(t, Defs.EraWall)) : n;
+        int EraOf(Entity e, int[] v) => e.Owner >= 0 && e.Owner != Rebel ? v[P[e.Owner].Era] : 0;
         void Hit(Entity t, int n, Entity? by) { if (damage.TryGetValue(t.Id, out int d)) damage[t.Id] = Math.Min(1 << 28, d + n); else { damage[t.Id] = n; hurt.Add(t.Id); } if (by != null) { killer[t.Id] = by.Id; t.LastFoe = by.Id; } }
 
         // ---------- trabalho ----------
