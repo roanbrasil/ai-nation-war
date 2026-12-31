@@ -34,9 +34,28 @@ public partial class Visao : Node3D
     }
     public static Color Cor(World w, int lado) => lado < 0 ? new(1, .8f, .35f) : Par(w, lado).A;
 
+    // ---------- eras: a construção muda de cara quando a nação avança ----------
+    public static bool Evolui(K k) => k is K.Hq or K.House or K.Depot or K.Farm or K.Barracks or K.Turret;
+    /// Era que esta construção deve mostrar; os rebeldes vivem de lona e chapa.
+    public static int EraDe(World w, Entity e) => !Evolui(e.T) ? 2 : e.Owner < 0 || e.Owner == w.Rebel ? 0 : w.P[e.Owner].Era;
+    static string ModeloDe(K k, int era) => !Evolui(k) || era == 2 || k == K.Hq && era == 3 ? Modelos[k] : $"{Modelos[k]}_e{era}";
+    public static string Icone(World w, K k, int lado) => ModeloDe(k, lado < 0 || !Evolui(k) ? 2 : lado == w.Rebel ? 0 : w.P[lado].Era);
+    /// Lê aos poucos os modelos de todas as eras, um por vez, para a virada não engasgar.
+    static Queue<string>? frio; public static void Aquecer() { frio ??= new(Modelos.Keys.Where(Evolui).SelectMany(k => Enumerable.Range(0, 4).Select(e => ModeloDe(k, e))).Append("bastiao_e3").Distinct()); if (frio.TryDequeue(out var m)) Kit.Model(m); }
+    public int EraVista = 2; float brota = 1, espera = -1; Action? aoTrocar; MeshInstance3D? reator;
+    public bool Trocando => espera >= 0;
+    static float Alto(K k, int era) => (k, era) switch { (K.Hq, 0) => 5.8f, (K.Hq, 1) => 7.2f, (K.Hq, 3) => 8.5f, (K.House, 1) => 4, (K.House, 3) => 5.4f, (K.Depot, 0) => 2.6f, (K.Depot, 3) => 5, (K.Farm, 0) => 2.2f, (K.Farm, 1) => 3.4f, (K.Farm, 3) => 4.6f, (K.Barracks, 1) => 5.8f, (K.Barracks, 3) => 6.4f, _ => 0 };
+    /// Troca a aparência depois de uma espera; sem espera (partida carregada, casa revelada agora), na hora.
+    public void Evoluir(int era, float demora = 0, Action? ao = null) { if (demora > 0) { espera = demora; aoTrocar = ao; return; } espera = -1; Trocar(era); }
+    void Trocar(int era)
+    {
+        EraVista = era; Modelo = ModeloDe(E.T, era); if (corpo is MeshInstance3D c) c.Mesh = Kit.Part(Modelo, "base"); if (arma is MeshInstance3D a) a.Mesh = Kit.Part(Modelo, "arma"); Reator(); float h = Alto(E.T, era); AlturaTotal = h > 0 ? h : AlturaBase(); Pintar();
+    }
+    void Reator() { bool q = E.T == K.Hq && EraVista == 3; if (q && reator == null) reator = Kit.Inst("bastiao_e3", "base", miolo!, new(0, .24f, 0)); else if (!q && reator != null) { reator.QueueFree(); miolo!.RemoveChild(reator); reator = null; } }
+
     public static Visao Criar(World w, Entity e, Node pai)
     {
-        var v = new Visao { E = e, W = w, Modelo = Modelos[e.T] }; v.De = v.Para = v.Pos = v.antes = new(e.X * M, e.Y * M); v.Giro = e.D.IsUnit || e.D.IsAnimal ? e.Id * 1.3f % Mathf.Tau : 0; pai.AddChild(v); v.Montar(); v.Pintar(); return v;
+        var v = new Visao { E = e, W = w, EraVista = EraDe(w, e), Modelo = ModeloDe(e.T, EraDe(w, e)) }; v.De = v.Para = v.Pos = v.antes = new(e.X * M, e.Y * M); v.Giro = e.D.IsUnit || e.D.IsAnimal ? e.Id * 1.3f % Mathf.Tau : 0; pai.AddChild(v); v.Montar(); v.Pintar(); return v;
     }
     ShaderMaterial Anel() { if (!aneis.TryGetValue(E.Owner, out var m)) { aneis[E.Owner] = m = Kit.Shader("anel"); } m.SetShaderParameter("cor", E.Owner < 0 ? new Color(1, .8f, .35f) : Cor(W, E.Owner).Lerp(Colors.White, .25f)); return m; }
     static IEnumerable<MeshInstance3D> Pecas(Node n) => n.GetChildren().SelectMany(Pecas).Concat(n is MeshInstance3D m ? new[] { m } : []);
@@ -206,10 +225,11 @@ public partial class Visao : Node3D
         tipo = 'a'; L1 = l1 * s; L2 = l2 * s; comp = s; altura = alt * s; Raio = raio; AlturaTotal = alt + 1.2f; corpo = new Node3D { Position = new(0, altura, 0), Scale = Vector3.One * s }; AddChild(corpo); No("corpo", default, corpo); arma = No("arma", default, corpo); int k = 0;
         foreach (float z in zs) foreach (int x in new[] { -1, 1 }) { var p = new Perna { Quadril = new(qx * x * s, altura + qy * s, z * s), Casa = new(px * x * s, 0, (zs.Length == 3 ? z / 1.04f * pz : Mathf.Sign(z) * pz) * s), Grupo = zs.Length == 3 ? (k % 2 ^ (k / 2 % 2)) : (x * z > 0 ? 0 : 1) }; k++; p.A = No("coxa", default); p.B = No("canela", default); p.A.TopLevel = p.B.TopLevel = true; pernas.Add(p); }
     }
+    float AlturaBase() => E.T switch { K.Hq => 5.2f, K.House => 3, K.Depot => 4, K.Farm => 2.6f, K.Barracks => 5, K.Robotics => 5.5f, K.Factory => 4.6f, K.Airfield => 7, K.Port => 7, K.Lab => 5.5f, K.Refinery => 7, K.ChipFab => 5.5f, K.OilRig => 6.2f, K.Wind => 12, K.Solar => 2, K.Thermal => 9.5f, K.Nuclear => 9, K.Wall => 3, K.Gate => 4, K.Turret => 3.4f, K.AntiAir => 3, K.Laser => 4.6f, K.Radar => 7, K.Firewall => 5.6f, K.Cyber => 9, K.City => 6.5f, K.Carcass => 1, _ => 1.2f };
     void Construcao()
     {
         tipo = 'p'; Raio = E.D.Size * 1.45f; miolo = new Node3D(); AddChild(miolo); string b = E.T switch { K.OilSpring or K.Carcass => "mina", K.Wall => "", _ => "base" }; if (b != "") corpo = No(b, E.T is K.Hq or K.Factory ? new(0, .24f, 0) : default, miolo); // o pátio fica acima das ondas do chão
-        AlturaTotal = E.T switch { K.Hq => 5.2f, K.House => 3, K.Depot => 4, K.Farm => 2.6f, K.Barracks => 5, K.Robotics => 5.5f, K.Factory => 4.6f, K.Airfield => 7, K.Port => 7, K.Lab => 5.5f, K.Refinery => 7, K.ChipFab => 5.5f, K.OilRig => 6.2f, K.Wind => 12, K.Solar => 2, K.Thermal => 9.5f, K.Nuclear => 9, K.Wall => 3, K.Gate => 4, K.Turret => 3.4f, K.AntiAir => 3, K.Laser => 4.6f, K.Radar => 7, K.Firewall => 5.6f, K.Cyber => 9, K.City => 6.5f, K.Carcass => 1, _ => 1.2f };
+        Reator(); AlturaTotal = Alto(E.T, EraVista) is > 0 and var alt ? alt : AlturaBase();
         (string P, Vector3 Q)? g = E.T switch { K.OilRig => ("gira", new(0, 4.6f, 0)), K.Wind => ("gira", new(0, 9.1f, .55f)), K.Radar => ("gira", new(0, 3.9f, 0)), K.Firewall => ("gira", new(0, 4.8f, -.7f)), K.Gate => ("gira", default), _ => null }; if (g is { } q) gira = No(q.P, q.Q, miolo);
         float ya = E.T switch { K.Turret => 1.95f, K.AntiAir => 1.3f, K.Laser => 3.1f, _ => 0 }; if (ya > 0) { arma = No("arma", new(0, ya, 0), miolo); arma.RotationOrder = EulerOrder.Yxz; }
         if (E.T is K.Hq) Lampada(new(0, 3, 5), new(1, .75f, .45f), 4, 13); if (E.T == K.City) { Lampada(new(0, 3.5f, 2), new(1, .35f, .2f), 5, 13); Refens(); } if (E.T == K.Carcass) Giro = E.Id * 1.7f; if (!E.Done) Obra();
@@ -277,6 +297,8 @@ public partial class Visao : Node3D
     }
     void PredioVivo(float dt)
     {
+        if (espera >= 0 && (espera -= dt) < 0) { Trocar(EraDe(W, E)); brota = 0; aoTrocar?.Invoke(); aoTrocar = null; }
+        if (brota < 1) { brota = Mathf.Min(1, brota + dt / .7f); float k = 1 - Mathf.Pow(1 - brota, 3) * Mathf.Cos(brota * 9); miolo!.Scale = new(1, Mathf.Max(.05f, k), 1); }
         if (andaime != null) { float k = E.Built / 1000f; miolo!.Position = new(0, -(1 - k) * AlturaTotal * .92f, 0); if (E.Done) { andaime.QueueFree(); andaime = null; miolo.Position = default; } }
         bool on = E.Done && (E.Owner < 0 || E.D.Energy >= 0 || W.P[E.Owner].Eff >= 60); if (gira != null && E.Done) switch (E.T) { case K.Radar: if (on) gira.RotateY(dt * .8f); break; case K.Firewall: if (on) gira.RotateY(dt * 1.6f); break; case K.Wind: gira.RotateZ(-dt * (.6f + W.Wind * .16f)); break; case K.OilRig: gira.Rotation = new(Mathf.Sin(tempo * 1.8f) * .22f * (on ? 1 : 0), 0, 0); break; case K.Gate: { bool perto = W.Units.Exists(u => u.Owner == E.Owner && u.Inside == 0 && Math.Abs(u.X - E.X) + Math.Abs(u.Y - E.Y) < 3500); porta = Mathf.Lerp(porta, perto ? 1 : 0, Mathf.Min(1, dt * 5)); gira.Position = new(0, -porta * 2.8f, 0); break; } }
         if (E.Doom != 0) { float s = 1 - .05f * Mathf.Abs(Mathf.Sin(tempo * 14)); Scale = new(s, s, s); } if (refens != null) refens.Multimesh.VisibleInstanceCount = E.Amount;

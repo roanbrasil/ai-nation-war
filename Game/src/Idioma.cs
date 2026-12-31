@@ -56,6 +56,9 @@ Era da Sobrevivência|Age of Survival
 Era da Indústria|Age of Industry
 Era do Grafeno|Age of Graphene
 Era Nuclear|Nuclear Age
+Robôs, tanques, navios, chips e grafeno liberados|Robots, tanks, ships, chips and graphene unlocked
+Aviões, lasers, comandos e AI Security liberados|Aircraft, lasers, commandos and AI Security unlocked
+Usina nuclear e canhão de trilho liberados|Nuclear plant and railgun unlocked
 Avançar de era|Age advance
 Armas melhores|Better weapons
 Blindagem melhor|Better armor

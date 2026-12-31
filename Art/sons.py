@@ -25,3 +25,5 @@ t=T(.7); save('pronto',sum(np.where(t>i*.12,np.sin(2*np.pi*f*t)*np.exp(-(t-i*.12
 t=T(32); q=lambda f: round(f*32)/32; m=lambda f,p=0: .5+.5*np.sin(2*np.pi*q(f)*t+p)
 x=sum(a*np.sin(2*np.pi*q(f)*t+2*np.sin(2*np.pi*q(.06)*t))*m(s,p) for f,a,s,p in((55,.5,.0625,0),(82.4,.32,.09375,1),(110,.2,.03125,2),(130.8,.13,.0625,3),(164.8,.08,.125,4),(41.2,.5,.03125,1)))
 x=x+lp(n(t),350)*(.3+.7*m(.09375))*.55+bp(n(t),300,900)*m(.0625,2)**3*.25; save('ambiente',x,.5,True)
+# virada de era: tambor grave e acorde que sobe
+t=T(3.2); save('era',np.sin(2*np.pi*(46*t+4*(1-np.exp(-t*14))))*np.exp(-t*3.2)*1.6+lp(n(t),500)*np.exp(-t*5)*.8+sum(np.where(t>.18+i*.16,(np.sin(2*np.pi*f*t)+.4*np.sin(4*np.pi*f*t)+.2*np.sin(6*np.pi*f*t))*(1-np.exp(-np.maximum(t-.18-i*.16,0)*14))*np.exp(-np.maximum(t-.18-i*.16,0)*1.5),0) for i,f in enumerate((196,294,392,494,587)))*.5,.7)

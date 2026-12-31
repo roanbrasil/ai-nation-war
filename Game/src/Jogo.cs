@@ -54,7 +54,7 @@ public partial class Jogo : Node3D
         foreach (var l in new[] { W.Units, W.Builds }) foreach (var e in l) Um(e, mudo); foreach (var e in W.Nodes) if (e.T is K.City or K.OilSpring or K.Carcass) Um(e, mudo);
         foreach (int id in V.Keys.Where(k => W.Get(k) == null).ToList()) { var v = V[id]; V.Remove(id); Sel.Remove(id); donos.Remove(id); if (v.E.T is K.Wall or K.Gate) MudouMuro(v.E); if (mudo || !v.Visible || v.E.Inside != 0) v.QueueFree(); else { if (v.Restava > 0 && !v.E.D.IsNode && !v.E.D.IsWorker) Hud.Dano(v, -v.Restava); if (v.Predio && v.E.D.Size > 1) Cam.Tremer(v.Position, .8f); v.Morrer(Fx); } }
         foreach (var (x, y, _) in W.Blasts) if (!mudo) { var p = Terreno.Chao(x * Visao.M, y * Visao.M); Fx.Atomica(p); Cam.Tremer(p, 2.5f); }
-        if (mudo) return; foreach (var s in W.Log) { int i = s.IndexOf(':'); if (int.Parse(s[..i]) != Eu || Vitrine) continue; string t = s[(i + 1)..]; bool ruim = t.Contains("inimigo") || t.Contains("foi invadida") || t.Contains("bloqueada") || t == "caiu"; Hud.Mensagem(t == "caiu" ? "Sua nação caiu" : t, ruim); if (t.EndsWith("pronto")) Hud.Tocar("pronto"); }
+        Virada(mudo); if (mudo) return; foreach (var s in W.Log) { int i = s.IndexOf(':'); if (int.Parse(s[..i]) != Eu || Vitrine) continue; string t = s[(i + 1)..]; bool ruim = t.Contains("inimigo") || t.Contains("foi invadida") || t.Contains("bloqueada") || t == "caiu"; Hud.Mensagem(t == "caiu" ? "Sua nação caiu" : t, ruim); if (t.EndsWith("pronto")) Hud.Tocar("pronto"); }
         if (!Vitrine && !Espectador && Rodando && (W.Over || !Meu.Alive)) { Rodando = W.Over ? false : Rede != null; Hud.Fim(W.Over && W.Winner == Eu); }
     }
     bool EhMuro(int x, int y) => W.Builds.Exists(b => b.T is K.Wall or K.Gate && b.Cx == x && b.Cy == y);
@@ -63,9 +63,21 @@ public partial class Jogo : Node3D
     {
         if (!V.TryGetValue(e.Id, out var v)) { V[e.Id] = v = Visao.Criar(W, e, mundo); if (e.T is K.Wall or K.Gate) MudouMuro(e); if (!mudo && e.D.IsBuilding && !e.Done && e.Owner == Eu) Fx.Poeira(v.Position, e.D.Size); } v.Tick(); int dv = v.Mudou(); if (!mudo && v.Visible && e.Inside == 0) Hud.Dano(v, dv);
         if (donos.TryGetValue(e.Id, out int d) && d != e.Owner) { if (!mudo) Fx.Invasao(v.Centro - Vector3.Up, Visao.Cor(W, e.Owner)); Sel.Remove(e.Id); } donos[e.Id] = e.Owner;
-        bool ve = Vitrine || Espectador || W.Sees(Eu, e); if (ve) v.JaVista = true; v.Mostrar(e.Inside == 0 && (ve || v.Predio && v.JaVista)); if (!e.Fired || mudo) return; v.Recuar(); if (!V.TryGetValue(e.ShotAt, out var t) || !v.Visible && !t.Visible) return; bool perto = e.D.Range <= 2;
+        bool ve = Vitrine || Espectador || W.Sees(Eu, e); if (ve) v.JaVista = true; if (v.Predio && ve && !v.Trocando) Era(v, mudo); v.Mostrar(e.Inside == 0 && (ve || v.Predio && v.JaVista)); if (!e.Fired || mudo) return; v.Recuar(); if (!V.TryGetValue(e.ShotAt, out var t) || !v.Visible && !t.Visible) return; bool perto = e.D.Range <= 2;
         if (!perto) { Fx.Tiro(v.Boca(), t.Centro + (t.Predio ? new Vector3(GD.Randf() * 3 - 1.5f, GD.Randf() * 2, GD.Randf() * 3 - 1.5f) : default), Visao.Cor(W, e.Owner), e.T switch { K.Tank or K.Artillery or K.Destroyer => 2, K.Rocket or K.AntiAir or K.Fighter or K.Gunship => 3, K.Siege => 4, K.Humanoid or K.Spider or K.Laser or K.Drone or K.Commando => 1, _ => 0 }); if (e.T is K.Artillery or K.Destroyer) Cam.Tremer(v.Position, .1f); } else Fx.Lascas(t.Centro, new(.45f, .12f, .08f));
         if (t.E.Owner == Eu && e.Owner != Eu && !Vitrine) Alerta(t);
+    }
+    /// Troca a cara das construções uma a uma, do centro de comando para fora. A base inimiga só muda aos olhos de quem a está vendo.
+    void Era(Visao v, bool mudo)
+    {
+        int era = Visao.EraDe(W, v.E); if (era == v.EraVista) return; if (mudo || !v.Visible || era < v.EraVista || !v.E.Done) { v.Evoluir(era); return; }
+        var hq = W.Builds.Find(b => b.Owner == v.E.Owner && b.T == K.Hq); float d = hq == null ? 0 : new Vector2(v.E.X - hq.X, v.E.Y - hq.Y).Length() * Visao.M; var cor = Visao.Cor(W, v.E.Owner);
+        v.Evoluir(era, .25f + Mathf.Min(3.5f, d * .07f), () => Fx.Evoluir(v.Position, cor, v.E.D.Size * 1.5f, v.E.T == K.Hq));
+    }
+    int minhaEra = -1; World? eraDe;
+    void Virada(bool mudo)
+    {
+        if (Vitrine || Espectador) return; int q = Meu.Era; bool nova = eraDe == W && minhaEra >= 0 && q > minhaEra; eraDe = W; minhaEra = q; if (mudo || !nova) return; Hud.Virada(q); Hud.Tocar("era");
     }
     void Alerta(Visao t) { double a = Agora; if (a - ultAlerta < 14 || Sel.Contains(t.E.Id)) return; ultAlerta = a; Hud.Ping(t.Pos); Hud.Mensagem(t.E.T == K.Hq ? "Seu centro de comando está sob ataque!" : t.Predio ? $"Ataque: {t.E.D.Name}" : t.E.D.IsWorker ? "Seus operários estão sob ataque" : "Suas tropas estão em combate", true); Hud.Tocar("alerta"); }
 
@@ -75,7 +87,7 @@ public partial class Jogo : Node3D
         else if (Rodando && !Pausado) { acum += Math.Min(dd, .25) * Velocidade; while (acum >= .1 && Rodando) { acum -= .1; var c = Fila; Fila = new(); Passo(c); } if (!Vitrine && (ultAuto += dd) > 180) { ultAuto = 0; Salvar("automatico"); } }
         if (Vitrine) { Cam.Yaw += dt * .035f; if (W.Tick > 15000 || W.Over) { AbrirVitrine(); return; } if (W.Tick % 200 == 0) { var l = V.Values.Where(v => v.E.Fired).ToList(); if (l.Count > 0) Cam.Alvo = l[l.Count / 2].Pos; } }
         double r0 = Rel; Afastar(dt); float a = Rede != null ? Mathf.Min(1, (float)(desdeTick / .1)) : (float)(acum / .1); float vd = Pausado ? .0001f : dt * (Rodando ? Velocidade : 1); Sons(dt); Ter.Atualizar(dt); Nev.Avancar(dt); double r1 = Rel; TResto += r1 - r0;
-        var fr = Cam.GetFrustum(); if (pl.Length != fr.Count) pl = new Plane[fr.Count]; for (int i = 0; i < pl.Length; i++) pl[i] = fr[i]; quadro++;
+        var fr = Cam.GetFrustum(); if (pl.Length != fr.Count) pl = new Plane[fr.Count]; for (int i = 0; i < pl.Length; i++) pl[i] = fr[i]; quadro++; if (quadro % 20 == 0) Visao.Aquecer();
         foreach (var v in V.Values) { if (!v.Visible) continue; v.NaTela = v.Aparece(pl); v.Atraso += vd; if (!v.NaTela && (quadro + v.E.Id) % 6 != 0) continue; float vdt = v.Atraso; v.Atraso = 0; Vector2? mira = null; // fora da tela, anima um quadro em cada seis
             var e = v.E; if (e.Cool > 0 && e.ShotAt != 0 && e.D.Dmg > 0 && e.Order != Order.Gather && V.TryGetValue(e.ShotAt, out var t)) mira = t.Pos; else if (e.D.IsWorker && e.Order is Order.Gather or Order.Build && e.Cool > 0 && W.Get(e.Target) is { } q) mira = new(q.X * Visao.M, q.Y * Visao.M); v.Selecionada = Sel.Contains(e.Id); v.Atualizar(vdt, a, mira); }
         TAnim += Rel - r1; Fantasma();

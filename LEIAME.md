@@ -38,6 +38,8 @@ Comparação com outros jogos: `COMPARACAO.md`.
 
 ## Conserto e cura
 
+As seis construções principais (centro de comando, casa, armazém, plantação, quartel e torre) mudam de aparência a cada era: `NOME_e0` (Sobrevivência), `NOME_e1` (Indústria), `NOME` (Grafeno) e `NOME_e3` (Nuclear), todas feitas em `Art/predios_hd.py`. É só visual: não altera regras nem partidas salvas. A base inimiga só muda na tela quando alguém a vê. Teste na tela: `eras:<pasta>`.
+
 O operário conserta prédios, veículos, robôs, aeronaves e navios; o médico cura humanos. Botão direito no alvo danificado, ou botão do martelo e depois o alvo. Ao terminar, os dois seguem para o próximo danificado por perto. Médico parado procura feridos sozinho. Teste na tela: `conserto:<pasta>`.
 
 Mudou regra ou mapa? Aumente `Marca` e `Versao` em `Core/Net.cs`, senão partidas salvas abrem erradas.

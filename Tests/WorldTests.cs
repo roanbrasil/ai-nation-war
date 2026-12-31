@@ -147,4 +147,13 @@ public class RedeTests
     {
         var w = MapGen.Create(1, [0, 1]); var a = w.Add(0, K.Tank, 30, 72); var b = w.Add(1, K.HeavyBot, 33, 72); int hp = b.Hp; w.Step([new Command(0, Cmd.Attack, a.Id, b.Id)]); for (int i = 0; i < 40 && b.Hp == hp; i++) w.Step([]); Assert.Equal(Defs.Of(K.Tank).Dmg * Defs.Of(K.Tank).VsVeh / 100, hp - b.Hp);
     }
+
+    [Fact]
+    public void Adversario_conserta_o_tanque_ferido_perto_da_base()
+    {
+        var w = MapGen.Create(7, new[] { 0, 1 }); var hq = w.Builds.First(b => b.T == K.Hq && b.Owner == 1); var bot = new Bot(1, 7); w.P[1].Res[0] = 0; int s = hq.Cy > w.Map.H / 2 ? -1 : 1;
+        for (int i = 0; i < 3; i++) w.Add(1, K.Worker, hq.Cx + 3 + i, hq.Cy + 4 * s); var tq = w.Add(1, K.Tank, hq.Cx, hq.Cy + 6 * s); tq.Hp = 60; int melhor = 60;
+        for (int i = 0; i < 600; i++) { w.Step(bot.Think(w)); melhor = Math.Max(melhor, tq.Hp); }
+        Assert.True(melhor > 60, "o tanque não recebeu conserto");
+    }
 }

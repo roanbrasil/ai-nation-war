@@ -48,6 +48,13 @@ public partial class Efeitos : Node3D
     static Basis Olha(Vector3 d) => Basis.LookingAt(d, Mathf.Abs(d.Y) > .95f ? Vector3.Right : Vector3.Up);
     public void Poeira(Vector3 p, float s) { Mats(); Jato(Nuvem(fumoM!, 7, 1.1f, 1.6f * s, .7f * s, new(.42f, .36f, .29f, .4f), new(.4f, .36f, .3f), .5f, 2, .4f * s), p); }
     public void Lascas(Vector3 p, Color c) { Mats(); Jato(Nuvem(fumoM!, 4, .5f, 2.5f, .22f, new(c, .9f), c, -6, .8f, .15f), p); }
+    /// Mudança de era: clarão, anel de luz que corre pelo chão e poeira da obra.
+    public void Evoluir(Vector3 p, Color c, float r, bool grande)
+    {
+        Mats(); var luz = c.Lerp(new(1, .85f, .55f), .5f); Clarao(p + Vector3.Up * (r + 1), luz, grande ? 16 : 7, r * (grande ? 5 : 3), grande ? 1.4f : .8f); Poeira(p, r * .8f); Jato(Nuvem(brilhoM!, grande ? 60 : 22, 1.2f, r * 2, .24f, luz * 5, luz, 3, .3f, r * .7f), p + Vector3.Up);
+        for (int i = 0; i < (grande ? 3 : 1); i++) { int q = i; float fim = r * (grande ? 3.2f + q * 1.6f : 1.7f); var n = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = .975f, OuterRadius = 1 }, MaterialOverride = CorTiro(luz, 1.1f), Position = p + Vector3.Up * .5f, Scale = Vector3.One * .1f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; Viver(n, .9f + q * .35f, k => { float e = Mathf.Max(.1f, fim * (1 - (1 - k) * (1 - k))); n.Scale = new(e, Mathf.Max(.02f, (1 - k) * 1.5f), e); n.Transparency = k; }); }
+        if (grande) Som("pronto", p, -4);
+    }
     /// Onda digital da invasão.
     public void Invasao(Vector3 p, Color c) { Mats(); Clarao(p + Vector3.Up * 2, c, 10, 12, .8f); Jato(Nuvem(brilhoM!, 40, 1.1f, 7, .3f, c * 5, c, 3, .4f, 1.2f), p + Vector3.Up); for (int i = 0; i < 3; i++) { var n = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = .92f, OuterRadius = 1 }, MaterialOverride = CorTiro(c, 5), Position = p, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; float h = i * .8f; Viver(n, .9f, k => { n.Position = p + Vector3.Up * (h + k * 2); n.Scale = new Vector3(1, 1, 1) * (.5f + k * 4) ; }); } Som("invasao", p, 4); }
     /// Explosão atômica: clarão, cogumelo e onda de choque.
