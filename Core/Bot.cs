@@ -18,17 +18,18 @@ namespace Cinzas.Core
             var workers = new List<Entity>(); var army = new List<Entity>(); Entity? scout = null; foreach (var u in w.Units) if (u.Owner == me && u.Inside == 0) { if (u.D.IsWorker) workers.Add(u); else if (u.T == K.Scout) scout = u; else if ((u.D.Dmg > 0 || u.T == K.Medic) && u.D.Layer != Layer.Water) army.Add(u); }
             foreach (var u in workers) if (u.Order == Order.Move && u.Hp < u.D.Hp * 6 / 10) bad[u.Cy / 8 * 32 + u.Cx / 8] = w.Tick + 1500;
             foreach (var u in w.Units) if ((u.T == K.Wolf || u.Owner >= 0 && u.Owner != me && u.D.Dmg > 0) && w.Sees(me, u)) bad[u.Cy / 8 * 32 + u.Cx / 8] = w.Tick + 600;
-            if (scout != null && scout.Order == Order.Idle) Explore(scout); army0 = army.Count; Plan(workers); Cyber(); if (army0 < 5 + p.Era * 7) Array.Clear(saved, 0, 11); Military(); Work(workers); Fight(army); return o;
+            if (scout != null && scout.Order == Order.Idle) Explore(scout); army0 = army.Count; Plan(workers, army); Cyber(); if (army0 < 5 + p.Era * 7) Array.Clear(saved, 0, 11); Military(); Work(workers); Fight(army); return o;
         }
         bool Afford(int[] c) { for (int i = 0; i < c.Length; i++) if (c[i] > 0 && p.Res[i] - saved[i] < c[i]) return false; return true; }
         void Reserve(int[] c) { for (int i = 0; i < c.Length; i++) saved[i] += c[i]; }
 
-        void Plan(List<Entity> workers)
+        void Plan(List<Entity> workers, List<Entity> army)
         {
             int want = (p.Era == 0 ? 14 : p.Era == 1 ? 22 : 30) - (level == 0 ? 6 : 0) + (level == 2 ? 4 : 0); int inQ = 0; foreach (int q in hq.Queue) if (q == (int)K.Worker) inQ++;
             if (workers.Count + inQ < want && hq.Queue.Count < 2 && Afford(p.Cost(K.Worker))) { o.Add(new Command(me, Cmd.Train, hq.Id, (int)K.Worker)); Reserve(p.Cost(K.Worker)); }
             int pending = 0; bool housing = false; foreach (var b in w.Builds) if (b.Owner == me && !b.Done) { pending++; housing |= b.T == K.House; if (!workers.Exists(u => u.Order == Order.Build && u.Target == b.Id)) Send(workers, b, 2); }
             foreach (var b in w.Builds) if (b.Owner == me && b.Done && b.Hp < b.D.Hp * 7 / 10 && !workers.Exists(u => u.Order == Order.Build && u.Target == b.Id)) { Send(workers, b, 1); break; }
+            if (workers.FindAll(u => u.Order == Order.Build && w.Get(u.Target) is { } m && m.D.IsUnit).Count < 2) foreach (var v in army) if (v.D.Class != Kls.Infantry && v.Hp < w.MaxHp(v) * 7 / 10 && v.Order == Order.Idle && World.Dist2(v, hq) < 18L * 18 * 1000000 && !workers.Exists(u => u.Order == Order.Build && u.Target == v.Id)) { Send(workers, v, 1); break; } // máquina ferida perto da base
             if (pending >= 3) return; var goals = new List<K>(); if (p.Cap < World.MaxPop && p.Pop + 5 + p.Era * 2 >= p.Cap && !housing) goals.Add(K.House);
             void G(K k, int n) { if (Have(k) < n) goals.Add(k); }
             if (workers.Count >= 5) G(K.Depot, 1); if (workers.Count >= 7) { G(K.Barracks, 1); G(K.Farm, 2); } if (workers.Count >= 10) { G(K.Farm, 3); G(K.Wind, 2); G(K.Turret, 1); }

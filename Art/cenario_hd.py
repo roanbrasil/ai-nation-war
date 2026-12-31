@@ -49,6 +49,23 @@ for k in range(4): a = k * H; b.box((.27 * math.cos(a), .27 * math.sin(a), 1.9),
 b.ring((0, 0, 2.5), .75, .06, 'Porcelana', 28, 5); b.ring((0, 0, 3.05), .58, .05, 'Porcelana', 28, 5); b.ball((0, 0, 3.85), .22, 'Posicao', seg=10); save('obelisco', b)
 b = P('base'); b.cyl((0, 0, .15), .7, .4, 'Deck', n=8, bev=.05); b.rod((0, 0, .3), (0, 0, 2.2), .11, 'Porcelana', .07, 8); X = Euler((.7, 0, .4)).to_matrix(); c = Vector((0, 0, 2.4)); b.cyl(c, .28, .4, 'Porcelana', X, 24, 1.15, 0); b.cyl(c + X @ Vector((0, 0, .21)), 1.05, .03, 'Grafite', X, 24, None, 0); b.rod(c, c + X @ Vector((0, 0, 1.0)), .03, 'Aco', n=5); b.ball(c + X @ Vector((0, 0, 1.0)), .09, 'Rubi', seg=8); b.box((.45, .3, .6), (.5, .4, .7), 'Ceramica', bev=.04); b.box((.45, .09, .7), (.3, .03, .14), 'Posicao', bev=0); save('sensor', b)
 
+# ---------- árvores futuristas: tronco de estrutura branca e copa viva ----------
+def tufo(b, p, R, n):
+    for _ in range(n):
+        d = Vector((rnd(1), rnd(1), rnd(.6) + .45)).normalized(); c = Vector(p) + Vector((d.x, d.y, d.z * .6)) * R * random.uniform(.55, 1.0); q = (d + Vector((rnd(.5), rnd(.5), rnd(.4)))).normalized(); u = q.cross(Vector((rnd(1), rnd(1), rnd(1)))).normalized(); v = q.cross(u); L = random.uniform(.17, .28); bm = bmesh.new(); ps = [c - u * L, c + v * L * .6, c + u * L * 1.1, c - v * L * .6]
+        for f in (ps, ps[::-1]): bm.faces.new([bm.verts.new(x) for x in f])
+        b.put(bm, 'leaf' if random.random() < .7 else 'leaf2', (0, 0, 0), (0, 0, 0), 0, False)
+# superárvore: costelas que se abrem em leque, com anel de luz
+random.seed(91); b = P('arvore'); N = 9; perfil = [(.34, 0), (.2, .9), (.17, 1.9), (.34, 2.8), (.85, 3.5), (1.45, 3.85)]
+for k in range(N): a = k * 2 * pi / N; pts = [(r * math.cos(a + z * .22), r * math.sin(a + z * .22), z) for r, z in perfil]; [b.rod(p, q, .045, 'Porcelana', .04, 5) for p, q in zip(pts, pts[1:])]
+b.cyl((0, 0, 1.4), .13, 2.8, 'Grafite', n=8); b.ring((0, 0, 1.0), .22, .03, 'Posicao', 14, 4); b.ring((0, 0, 1.9), .2, .03, 'Posicao', 14, 4); b.ring((0, 0, 3.83), 1.42, .045, 'Posicao', 26, 4); tufo(b, (0, 0, 3.75), .9, 70)
+for k in range(7): a = k * 2 * pi / 7 + .3; tufo(b, (1.0 * math.cos(a), 1.0 * math.sin(a), 3.85), .55, 38)
+save('arvore4', b)
+# pinheiro em discos: andares de folhas com luz por baixo
+random.seed(92); b = P('arvore'); b.cyl((0, 0, 2.4), .15, 4.8, 'Porcelana', n=8, r2=.05); b.cyl((0, 0, .12), .28, .3, 'Grafite', n=8)
+for i, (z, R) in enumerate(((1.3, 1.25), (2.2, 1.05), (3.1, .8), (3.95, .55), (4.65, .3))): b.ring((0, 0, z - .1), R * .62, .03, 'Posicao', 18, 4); [b.rod((0, 0, z - .1), (R * .62 * math.cos(k * 2.1 + i), R * .62 * math.sin(k * 2.1 + i), z - .1), .025, 'Porcelana', n=4) for k in range(3)]; [tufo(b, (R * .62 * math.cos(k * 2 * pi / 6 + i), R * .62 * math.sin(k * 2 * pi / 6 + i), z), R * .42, 16) for k in range(6)]
+b.ball((0, 0, 5.1), .09, 'Posicao', seg=8); save('arvore5', b)
+
 for f, obs in FILES.items():
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]
     bpy.ops.export_scene.gltf(filepath=f'{JOGO}/models/{f}.glb', use_selection=True, export_apply=True, export_vertex_color='NONE', export_texcoords=False, export_animations=False, export_yup=True)
