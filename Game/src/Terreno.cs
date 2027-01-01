@@ -101,7 +101,7 @@ public partial class Terreno : Node3D
         var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, ar); var mat = Kit.Shader("terreno");
         foreach (var (p, t) in new[] { ("dirt_a", "terra_a"), ("dirt_n", "terra_n"), ("dirt_h", "terra_h"), ("asf_a", "asfalto_a"), ("asf_n", "asfalto_n"), ("asf_h", "asfalto_h"), ("noise_t", "ruido") }) mat.SetShaderParameter(p, Kit.Tex(t));
         foreach (var (p, x) in new (string, Variant)[] { ("mask", ImageTexture.CreateFromImage(Mask)), ("map_size", new Vector2(W, H)), ("margem", Margem), ("solo", c.Solo), ("mato_a", c.MatoA), ("mato_b", c.MatoB), ("mato", c.Mato), ("praia", c.Praia), ("frio", c.Frio), ("via", c.Via) }) mat.SetShaderParameter(p, x); m.SurfaceSetMaterial(0, mat); AddChild(new MeshInstance3D { Mesh = m });
-        var ag = Kit.Shader("agua"); foreach (var (p, x) in new (string, Variant)[] { ("raso", c.Raso), ("fundo", c.Fundo), ("espuma", c.Espuma), ("brilho", c.Brilho), ("margem", Margem), ("noise_t", Kit.Tex("ruido")), ("map_size", new Vector2(W, H)) }) ag.SetShaderParameter(p, x); AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = ilha ? new(W * 6, H * 6) : new(W * .5f, H * .5f), Material = ag }, Position = new(W / 2, Nivel, H / 2), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        var ag = agua = Kit.Shader("agua"); foreach (var (p, x) in new (string, Variant)[] { ("raso", c.Raso), ("fundo", c.Fundo), ("espuma", c.Espuma), ("brilho", c.Brilho), ("margem", Margem), ("noise_t", Kit.Tex("ruido")), ("map_size", new Vector2(W, H)) }) ag.SetShaderParameter(p, x); AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = ilha ? new(W * 6, H * 6) : new(W * .5f, H * .5f), Material = ag }, Position = new(W / 2, Nivel, H / 2), Layers = Reflexo.SemReflexo, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
     // ---------- árvores e minas: desenhadas em lote, apagadas uma a uma ----------
@@ -128,7 +128,7 @@ public partial class Terreno : Node3D
         for (float bz = -28; bz < H + 28; bz += B) for (float bx = -28; bx < W + 28; bx += B)
         {
             var l = new List<Transform3D>(); int n = (int)(820 * Mathf.Min(1, c.Mato)); for (int i = 0; i < n; i++) { float x = bx + g.Randf() * B, z = bz + g.Randf() * B; if (Fundo(x, z) > .02f || ruido.GetNoise2D(x, z) < -.12f + g.Randf() * .3f - .15f) continue; int tx = (int)(x / T), tz = (int)(z / T); if (x > 0 && z > 0 && tx < fw && tz < fh && Mask.GetPixel((int)(x / T * 6), (int)(z / T * 6)) is var m && (m.R > .2f || m.G > .35f || m.B > .3f)) continue; float s = g.RandfRange(.6f, 1.25f); l.Add(new(Basis.FromEuler(new(0, g.Randf() * 6.3f, 0)).Scaled(new(s, s * g.RandfRange(.7f, 1.3f), s)), Chao(x, z) - new Vector3(0, .03f, 0))); }
-            if (l.Count == 0) continue; var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = l.Count }; for (int i = 0; i < l.Count; i++) { mm.SetInstanceTransform(i, l[i]); mm.SetInstanceCustomData(i, new(g.Randf(), 0, 0)); } AddChild(new MultiMeshInstance3D { Multimesh = mm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 150 });
+            if (l.Count == 0) continue; var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = l.Count }; for (int i = 0; i < l.Count; i++) { mm.SetInstanceTransform(i, l[i]); mm.SetInstanceCustomData(i, new(g.Randf(), 0, 0)); } AddChild(new MultiMeshInstance3D { Multimesh = mm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 150, Layers = Reflexo.SemReflexo });
         }
     }
     public Entity? NoQuadro(Vector2 p) { int x = (int)(p.X / T), y = (int)(p.Y / T); return x >= 0 && y >= 0 && x < fw && y < fh && PorQuadro.TryGetValue(y * fw + x, out var e) && w.Get(e.Id) != null ? e : null; }
@@ -149,17 +149,27 @@ public partial class Terreno : Node3D
         }
     }
 
+    Godot.Environment amb = null!; ShaderMaterial agua = null!;
     void Luz(Clima c, bool leve)
     {
         AddChild(new DirectionalLight3D { RotationDegrees = new(-34, -52, 0), LightColor = c.Sol, LightEnergy = c.ForcaSol, LightAngularDistance = .6f, ShadowEnabled = true, DirectionalShadowMaxDistance = leve ? 150 : 215, DirectionalShadowMode = leve ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits, ShadowBlur = 1.2f, LightVolumetricFogEnergy = 1.2f });
         AddChild(new DirectionalLight3D { RotationDegrees = new(-42, 140, 0), LightColor = new(.5f, .66f, 1), LightEnergy = .32f, LightSpecular = 0 });
-        var sky = new Sky { SkyMaterial = new ProceduralSkyMaterial { SkyTopColor = c.Topo, SkyHorizonColor = c.Horizonte, SkyCurve = .2f, GroundHorizonColor = c.Horizonte * .55f, GroundBottomColor = c.Horizonte * .2f, SunAngleMax = 25 } };
-        AddChild(new WorldEnvironment { Environment = new Godot.Environment {
+        var mc = Kit.Shader("ceu"); mc.SetShaderParameter("topo", c.Topo); mc.SetShaderParameter("horizonte", c.Horizonte); mc.SetShaderParameter("noise_t", Kit.Tex("ruido")); mc.SetShaderParameter("nuvens", planeta switch { 1 => .25f, 2 => .6f, 3 => .8f, _ => .5f }); var sky = new Sky { SkyMaterial = mc, RadianceSize = Sky.RadianceSizeEnum.Size256, ProcessMode = Sky.ProcessModeEnum.Quality };
+        // correção de cor: sombra puxa para o frio do céu, luz puxa para o sol do planeta
+        Color Tom(float v, Color t, float k) => new(Mathf.Lerp(v, v * t.R, k), Mathf.Lerp(v, v * t.G, k), Mathf.Lerp(v, v * t.B, k)); Color fria = new(.86f, .98f, 1.16f), sol = c.Sol / Mathf.Max(.01f, c.Sol.Luminance); var gr = new Gradient(); gr.Offsets = [0, .22f, .55f, .82f, 1]; gr.Colors = [new(.004f, .007f, .012f), Tom(.205f, fria, .55f), new(.55f, .55f, .55f), Tom(.835f, sol, .30f), new(1, 1, 1)];
+        amb = new Godot.Environment {
             BackgroundMode = Godot.Environment.BGMode.Sky, Sky = sky, AmbientLightSource = Godot.Environment.AmbientSource.Sky, AmbientLightEnergy = c.Amb, ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-            TonemapMode = Godot.Environment.ToneMapper.Agx, TonemapExposure = 1.15f, AdjustmentEnabled = true, AdjustmentContrast = 1.18f, AdjustmentSaturation = 1.16f,
+            TonemapMode = Godot.Environment.ToneMapper.Agx, TonemapExposure = 1.15f, AdjustmentEnabled = true, AdjustmentContrast = 1.18f, AdjustmentSaturation = 1.16f, AdjustmentColorCorrection = new GradientTexture1D { Gradient = gr, Width = 256 },
             SsaoEnabled = !leve, SsaoRadius = 1.6f, SsaoIntensity = 2.4f, SsaoPower = 1.4f, SsilEnabled = !leve, SsilIntensity = .7f, SsilRadius = 4,
             GlowEnabled = true, GlowIntensity = .7f, GlowBloom = .03f, GlowHdrThreshold = 1.15f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen,
-            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Depth, FogDepthBegin = 140, FogDepthEnd = 460, FogDepthCurve = 1.2f, FogDensity = .7f, FogLightColor = c.Neblina, FogSunScatter = .12f } });
+            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Depth, FogDepthBegin = 140, FogDepthEnd = 460, FogDepthCurve = 1.2f, FogDensity = .7f, FogLightColor = c.Neblina, FogSunScatter = .22f, FogAerialPerspective = .35f };
+        if (!leve && !ilha) // luz volumétrica: só perto do chão, onde há o que atravessar
+        {
+            amb.VolumetricFogEnabled = true; amb.VolumetricFogDensity = .0006f; amb.VolumetricFogAlbedo = c.Sol.Lightened(.2f); amb.VolumetricFogAnisotropy = .35f; amb.VolumetricFogLength = 190; amb.VolumetricFogDetailSpread = 1.2f; amb.VolumetricFogAmbientInject = 0; amb.VolumetricFogSkyAffect = .2f;
+            var b = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/bruma.gdshader") }; b.SetShaderParameter("noise_t", Kit.Tex("ruido")); b.SetShaderParameter("cor", c.Sol.Lightened(.2f)); b.SetShaderParameter("forca", planeta == 3 ? .022f : .016f); AddChild(new FogVolume { Shape = RenderingServer.FogVolumeShape.Box, Size = new(W + 120, 16, H + 120), Position = new(W / 2, 6, H / 2), Material = b });
+        }
+        AddChild(new WorldEnvironment { Environment = amb }); if (!leve) AddChild(Ar.Novo(planeta));
+        if (Opcoes.Qualidade == 2 && !leve && (ilha || w.Map.Water.Any(x => x))) AddChild(new Reflexo { Agua = agua, TemAgua = p => { int x = Mathf.FloorToInt(p.X / T), y = Mathf.FloorToInt(p.Y / T); return x < 0 || y < 0 || x >= fw || y >= fh ? ilha : w.Map.Water[y * fw + x]; }, Ceu = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Sky, Sky = sky, AmbientLightSource = Godot.Environment.AmbientSource.Sky, AmbientLightEnergy = c.Amb, TonemapMode = Godot.Environment.ToneMapper.Linear } });
     }
 }
 /// Escuridão do que não foi explorado e penumbra do que não está à vista.
@@ -169,7 +179,7 @@ public partial class Nevoa : MeshInstance3D
     public void Montar(World mundo, int lado)
     {
         w = mundo; this.lado = lado; int n = w.Map.W * w.Map.H; atual = new float[n]; px = new byte[n]; im = Image.CreateFromData(w.Map.W, w.Map.H, false, Image.Format.R8, px); t = ImageTexture.CreateFromImage(im); m = Kit.Shader("nevoa"); m.SetShaderParameter("visao", t); m.SetShaderParameter("noise_t", Kit.Tex("ruido")); m.SetShaderParameter("map_size", new Vector2(w.Map.W, w.Map.H) * Terreno.T); m.RenderPriority = 127;
-        Mesh = new QuadMesh(); MaterialOverride = m; ExtraCullMargin = 16384; CastShadow = ShadowCastingSetting.Off; CustomAabb = new(new(-5000, -5000, -5000), new(10000, 10000, 10000)); SortingOffset = 10000; Avancar(9);
+        Mesh = new QuadMesh(); MaterialOverride = m; ExtraCullMargin = 16384; CastShadow = ShadowCastingSetting.Off; Layers = Reflexo.SemReflexo; CustomAabb = new(new(-5000, -5000, -5000), new(10000, 10000, 10000)); SortingOffset = 10000; Avancar(9);
     }
     public void Avancar(float dt) { if (++q % 2 != 0 && dt < 1) return; var v = w.P[lado].Vis; float k = Mathf.Min(1, dt * 7); for (int i = 0; i < px.Length; i++) { float a = !Ligada || v[i] == 2 ? 1 : v[i] == 1 ? .5f : 0; atual[i] += (a - atual[i]) * k; px[i] = (byte)(atual[i] * 255); } im.SetData(w.Map.W, w.Map.H, false, Image.Format.R8, px); t.Update(im); }
 }

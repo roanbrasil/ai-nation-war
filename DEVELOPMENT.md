@@ -195,3 +195,25 @@ Screen tests: `PLACA=1 ./foto.sh 1280x720 modos:<folder>[:menu|controle|colonias
 
 - [Comparison with other games](COMPARISON.md)
 - [First design draft](DESIGN_v1.md), kept for history
+
+## Logo
+
+The mark is the letters "AI" drawn as a war helmet (A) split by a sword (I): the cyan eye is the nations, the red eye is the machine. The lettering is drawn in code, so no third-party font is involved.
+
+- `Art/logo/forma.py` draws every shape and writes the SVG files (needs `shapely`).
+- `Art/logo/metal.py` renders the metal version in Blender; `Art/logo/brilho.py` adds the eye glow.
+- `docs/logo.png`, `Game/ico/logo.png` and `Game/icone.png` are exports of those files.
+
+## Real-time effects
+
+| Effect | Where |
+|---|---|
+| HDR sky with procedural clouds | `Game/shaders/ceu.gdshader` |
+| Ground haze and volumetric light | `Game/shaders/bruma.gdshader`, `Terreno.Luz` |
+| Planar water reflection (High only) | `Reflexo` in `Game/src/Cinema.cs`, `agua.gdshader` |
+| Motion blur (Medium and High, can be turned off) | `Desfoque` in `Game/src/Cinema.cs` |
+| Airborne particles per planet | `Ar` in `Game/src/Cinema.cs` |
+| Color correction per planet | `Terreno.Luz` |
+| Light through leaves | `folha` in `peca.gdshader` |
+
+`AINW_TESTE=cinema:<folder>` checks the reflection and measures that the blur acts only while the camera moves. In Godot 4.8 C#, pass `false` explicitly to `GetColorLayer(0, false)` and `GetVelocityLayer(0, false)`; the one-argument call returned the multisampled texture.

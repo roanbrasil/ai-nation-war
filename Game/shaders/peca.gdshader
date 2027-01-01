@@ -1,6 +1,6 @@
 shader_type spatial;
 // material das peças: texturas projetadas pelos três eixos, aresta gasta (COLOR.r) e poeira nas faces de cima
-uniform vec3 base : source_color; uniform vec3 worn : source_color; uniform float metal=0.0; uniform float metal_worn=0.8; uniform float rough=0.6; uniform float wear=0.5; uniform float dust=0.4; uniform float scale=0.4; uniform float nstr=1.0;
+uniform float folha=0.0; uniform vec3 base : source_color; uniform vec3 worn : source_color; uniform float metal=0.0; uniform float metal_worn=0.8; uniform float rough=0.6; uniform float wear=0.5; uniform float dust=0.4; uniform float scale=0.4; uniform float nstr=1.0;
 uniform vec3 dust_col : source_color = vec3(0.33,0.295,0.255);
 uniform sampler2D noise_t : filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D nrm_t : filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D mask_t : filter_linear_mipmap_anisotropic, repeat_enable;
 instance uniform float burn : instance_index(0) = 0.0; instance uniform vec4 team : instance_index(1) = vec4(0.3,0.32,0.35,1.0); uniform bool use_team = false;
@@ -18,5 +18,6 @@ void fragment(){
 	c*=mix(1.0,m.r,0.8)*(0.82+0.3*N.a);
 	float grime=(1.0-smoothstep(0.0,1.1,hy))*0.4*N2.r; float d=clamp(smoothstep(0.45,0.95,up)*dust*0.75*smoothstep(0.35,0.95,N2.r+N.g*0.3)+grime*dust*1.4,0.0,1.0);
 	c=mix(c,dust_col*(0.7+0.5*N.g),d); c=mix(c,vec3(0.012),burn*(0.75+0.25*N.r));
+	if(folha>0.0) BACKLIGHT=c*folha*vec3(1.25,1.15,0.55);
 	ALBEDO=c; METALLIC=mix(mix(metal,metal_worn,e),0.0,max(d,burn)); ROUGHNESS=clamp(mix(rough,rough*0.8+0.05,e)+(N.g-0.5)*0.28+d*0.35+burn*0.4,0.12,1.0); SPECULAR=0.5; AO=mix(1.0,m.r,0.7); AO_LIGHT_AFFECT=0.35;
 }

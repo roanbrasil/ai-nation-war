@@ -1,5 +1,7 @@
 # AI Nation WAR
 
+![AI Nation WAR logo](docs/logo.png)
+
 A 3D real-time strategy game built with AI, in the spirit of Age of Empires: start with one worker, one soldier and one scout on a dark map, gather, build, advance through four eras, and hack the enemy's machines.
 
 ![Base in four eras](docs/eras.jpg)

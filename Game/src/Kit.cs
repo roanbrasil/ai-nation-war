@@ -69,7 +69,7 @@ public static class Kit
         };
         var x = Shader("peca");
         foreach (var (k, v) in new (string, Variant)[] { ("base", b), ("worn", w), ("metal", me), ("metal_worn", mw), ("rough", r), ("wear", we), ("dust", d), ("scale", s), ("nstr", ns), ("noise_t", Tex("ruido")), ("nrm_t", Tex(t + "_n")), ("mask_t", Tex(t + "_m")) }) x.SetShaderParameter(k, v);
-        x.SetShaderParameter("use_team", n == "time"); return mats[n] = x;
+        x.SetShaderParameter("use_team", n == "time"); x.SetShaderParameter("folha", n is "leaf" or "leaf2" ? .8f : 0f); return mats[n] = x;
     }
 
     /// Material único das unidades; a tabela vem do mesmo arquivo que gera os modelos.
