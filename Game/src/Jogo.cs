@@ -105,6 +105,7 @@ public partial class Jogo : Node3D
         if (!Rede.Vivo && linhas.Count == 0) { Rodando = false; Hud.DaRede(["CAIU"]); }
     }
     public void Sair() { Rede?.Dispose(); Rede = null; Sala?.Dispose(); Sala = null; AbrirVitrine(); }
+    public override void _ExitTree() => Opcoes.SoltarLente(Cam);
     public override void _Notification(int w) { if (w == NotificationWMCloseRequest || w == NotificationApplicationPaused) { if (P != null && Rodando && !Vitrine) Salvar("automatico"); } if (w == NotificationWMGoBackRequest && P != null) Escapar(); if (w == NotificationExitTree) { Rede?.Dispose(); Sala?.Dispose(); } }
 
     /// Só na tela: abre espaço entre unidades que as regras deixam no mesmo ponto e contorna prédios.
@@ -252,6 +253,8 @@ public static class Opcoes
     static Compositor? lente; static Desfoque? desf;
     /// Liga ou tira o desfoque de movimento da câmera do jogo.
     public static void Lente(Camera3D c) { bool on = Desfocar && Qualidade > 0 && !OS.HasFeature("mobile") && RenderingServer.GetRenderingDevice() != null; c.Compositor = on ? lente ??= new Compositor { CompositorEffects = [desf ??= new Desfoque()] } : null; }
+    /// Ao fechar: sem isto o efeito fica preso numa variável estática e só seria solto depois de a placa desligar.
+    public static void SoltarLente(Camera3D? c) { if (c != null) c.Compositor = null; if (desf is { } d) RenderingServer.CallOnRenderThread(Callable.From(d.Soltar)); lente = null; desf = null; }
     static int Canal(string n) { int i = AudioServer.GetBusIndex(n); if (i >= 0) return i; AudioServer.AddBus(); i = AudioServer.BusCount - 1; AudioServer.SetBusName(i, n); return i; }
     public static void Aplicar(Jogo j)
     {

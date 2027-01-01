@@ -50,7 +50,8 @@ public partial class Desfoque : CompositorEffect
     {
         var set = UniformSetCacheRD.GetCache(sombra, 0, [Tex(0, de), Tex(1, vel), Img(2, para)]); var k = new byte[16]; Buffer.BlockCopy(new[] { t.X, t.Y, forca, max }, 0, k, 0, 16); long l = rd!.ComputeListBegin(); rd.ComputeListBindComputePipeline(l, linha); rd.ComputeListBindUniformSet(l, set, 0); rd.ComputeListSetPushConstant(l, k, 16); rd.ComputeListDispatch(l, (uint)(t.X + 7) / 8, (uint)(t.Y + 7) / 8, 1); rd.ComputeListEnd();
     }
-    public override void _Notification(int o) { if (o == NotificationPredelete && rd != null) { if (sombra.IsValid) rd.FreeRid(sombra); if (amostra.IsValid) rd.FreeRid(amostra); } }
+    /// Devolve a memória da placa. Precisa rodar antes de o motor desligar a placa de vídeo (ver Opcoes.SoltarLente).
+    public void Soltar() { falhou = true; if (rd == null) return; if (sombra.IsValid) rd.FreeRid(sombra); if (amostra.IsValid) rd.FreeRid(amostra); sombra = linha = amostra = default; rd = null; }
 }
 /// Partículas no ar conforme o planeta: pólen, poeira, neve ou brasa. Acompanham a câmera.
 public partial class Ar : GpuParticles3D
