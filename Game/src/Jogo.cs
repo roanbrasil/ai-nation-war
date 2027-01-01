@@ -7,7 +7,7 @@ public partial class Jogo : Node3D
 {
     public Partida P = null!; public World W => P.W; public int Eu; public Player Meu => W.P[Eu];
     public readonly Dictionary<int, Visao> V = new(); public readonly List<int> Sel = new(); public CameraRts Cam = null!; public Efeitos Fx = null!; public Hud Hud = null!; public Terreno Ter = null!; public Nevoa Nev = null!; Node3D mundo = null!;
-    public List<Command> Fila = new(); double acum, desdeTick; public bool Rodando, Pausado, Vitrine, Espectador; public int Velocidade = 1; readonly Dictionary<int, List<int>> grupos = new(); double ultAlerta = -99, ultAuto; readonly Dictionary<int, int> donos = new();
+    public List<Command> Fila = new(); double acum, desdeTick; public bool Rodando, Pausado, Vitrine, Espectador; public int Velocidade = 1; readonly Dictionary<int, List<int>> grupos = new(); double ultAlerta = -99, ultAuto; public double UltCombate = -99; public Musica Som = null!; readonly Dictionary<int, int> donos = new();
     public Cliente? Rede; readonly Queue<string> linhas = new(); int atraso; public Servidor? Sala;
     public Modo Modo; public K Construcao; Node3D? fantasma; bool fantasmaOk; Vector2I? muroDe; readonly List<(int X, int Y)> muro = new(); readonly List<Node3D> fantMuro = new();
     public Vector2? Caixa; public Vector2 Pressao; bool apertado, arrastando; double ultDir = -9, ultClique = -9; public static bool Leve; public static bool Toque; public bool ToqueCaixa; readonly Dictionary<int, Vector2> dedos = new(); bool pinca;
@@ -17,7 +17,7 @@ public partial class Jogo : Node3D
     void Iniciar()
     {
         Opcoes.Ler(); Toque = OS.HasFeature("mobile") || OS.GetEnvironment("AINW_TOQUE") == "1"; if (Teste == "" && !OS.HasFeature("mobile")) GetWindow().Mode = Window.ModeEnum.Maximized; if (Toque) GetWindow().ContentScaleFactor = 1.3f; Opcoes.Aplicar(this); if (OS.GetEnvironment("AINW_LEVE") == "1") Leve = true;
-        var m = new AudioStreamPlayer { Stream = Kit.Snd("ambiente"), VolumeDb = -11, Bus = "Musica" }; ((AudioStreamWav)m.Stream).LoopMode = AudioStreamWav.LoopModeEnum.Forward; ((AudioStreamWav)m.Stream).LoopEnd = 32 * 44100; AddChild(m); m.Play();
+        var m = new AudioStreamPlayer { Stream = Kit.Snd("ambiente"), VolumeDb = -22, Bus = "Musica" }; ((AudioStreamWav)m.Stream).LoopMode = AudioStreamWav.LoopModeEnum.Forward; ((AudioStreamWav)m.Stream).LoopEnd = 32 * 44100; AddChild(m); m.Play(); AddChild(Som = new Musica { J = this });
         Hud = new Hud { J = this }; AddChild(Hud); if (Teste.StartsWith("filme")) AddChild(new Filme { J = this }); else if (Teste != "") AddChild(new Autoteste { J = this }); else AbrirVitrine();
     }
     /// Batalha do computador contra ele mesmo atrás do menu.
@@ -27,7 +27,7 @@ public partial class Jogo : Node3D
     }
     public void Abrir(Partida p)
     {
-        mundo?.QueueFree(); V.Clear(); Sel.Clear(); Fila.Clear(); grupos.Clear(); donos.Clear(); linhas.Clear(); acum = desdeTick = 0; ultAuto = 0; Modo = Modo.Nada; fantasma = null; fantMuro.Clear(); Vitrine = Espectador = Pausado = false; atraso = 0; Velocidade = 1; P = p; Eu = p.Me;
+        mundo?.QueueFree(); V.Clear(); Sel.Clear(); Fila.Clear(); grupos.Clear(); donos.Clear(); linhas.Clear(); acum = desdeTick = 0; ultAuto = 0; Modo = Modo.Nada; fantasma = null; fantMuro.Clear(); Vitrine = Espectador = Pausado = false; atraso = 0; Velocidade = 1; P = p; Eu = p.Me; UltCombate = -99; Som.Comecou();
         mundo = new Node3D(); AddChild(mundo); Ter = new Terreno(); mundo.AddChild(Ter); Fx = Visao.Fx = new Efeitos(); mundo.AddChild(Fx); if (W.Tick == 0) W.Step([]); Ter.Montar(W, int.Parse(p.Inicio.Split('|')[2]), Leve); Cam = new CameraRts { Limite = new(W.Map.W * Terreno.T, W.Map.H * Terreno.T), Borda = Opcoes.Borda && !Toque }; mundo.AddChild(Cam); Cam.MakeCurrent(); if (W.Modo == World.Colonias) { Cam.Longe = 430; Cam.Far = 1500; Cam.Zoom = 110; Ter.Longe(); } Nev = new Nevoa(); mundo.AddChild(Nev); Nev.Montar(W, Eu); if (W.Modo == World.Colonias) Nev.Ligada = false; if (Hud.Cenario() is { } cen) mundo.AddChild(cen);
         Sincronizar(true); if (Base is { } b) Cam.Alvo = V[b.Id].Pos; Cam.Pular(); Hud.NovoMapa();
     }
@@ -55,7 +55,7 @@ public partial class Jogo : Node3D
         foreach (int id in V.Keys.Where(k => W.Get(k) == null).ToList()) { var v = V[id]; V.Remove(id); Sel.Remove(id); donos.Remove(id); if (v.E.T is K.Wall or K.Gate) MudouMuro(v.E); if (mudo || !v.Visible || v.E.Inside != 0) v.QueueFree(); else { if (v.Restava > 0 && !v.E.D.IsNode && !v.E.D.IsWorker) Hud.Dano(v, -v.Restava); if (v.E.T == K.Colony && W.Builds.Find(b => b.T == K.Metropolis && b.X == v.E.X && b.Y == v.E.Y) is { } nova) { v.QueueFree(); Fx.Evoluir(v.Position, Visao.Cor(W, nova.Owner), 6, true); if (v.Selecionada) Sel.Add(nova.Id); continue; } if (v.Predio && v.E.D.Size > 1) Cam.Tremer(v.Position, .8f); v.Morrer(Fx); } }
         foreach (var (x, y, _) in W.Blasts) if (!mudo) { var p = Terreno.Chao(x * Visao.M, y * Visao.M); Fx.Atomica(p); Cam.Tremer(p, 2.5f); }
         Virada(mudo); if (mudo) return; foreach (var s in W.Log) { int i = s.IndexOf(':'); if (int.Parse(s[..i]) != Eu || Vitrine) continue; string t = s[(i + 1)..]; bool ruim = t.Contains("inimigo") || t.Contains("foi invadida") || t.Contains("bloqueada") || t == "caiu" || Hud.Alarme(t); Hud.Mensagem(t == "caiu" ? "Sua nação caiu" : t, ruim); if (t.EndsWith("pronto")) Hud.Tocar("pronto"); }
-        if (!Vitrine && Rodando && (W.Over || !Espectador && !Meu.Alive)) { Rodando = !W.Over && (Rede != null || W.Modo == World.Controle && W.P.Any(p => p.Index != W.Rebel && p.Alive)); Hud.Fim(W.Venceu(Eu)); }
+        if (!Vitrine && Rodando && (W.Over || !Espectador && !Meu.Alive)) { Rodando = !W.Over && (Rede != null || W.Modo == World.Controle && W.P.Any(p => p.Index != W.Rebel && p.Alive)); Hud.Fim(W.Venceu(Eu)); Som.Fim(W.Venceu(Eu)); }
     }
     bool EhMuro(int x, int y) => W.Builds.Exists(b => b.T is K.Wall or K.Gate && b.Cx == x && b.Cy == y);
     void MudouMuro(Entity e) { foreach (var v in V.Values) if (v.E.T is K.Wall or K.Gate && Math.Abs(v.E.Cx - e.Cx) + Math.Abs(v.E.Cy - e.Cy) <= 1) v.Vizinhos(EhMuro); }
@@ -79,7 +79,7 @@ public partial class Jogo : Node3D
     {
         if (Vitrine || Espectador) return; int q = Meu.Era; bool nova = eraDe == W && minhaEra >= 0 && q > minhaEra; eraDe = W; minhaEra = q; if (mudo || !nova) return; Hud.Virada(q); Hud.Tocar("era");
     }
-    void Alerta(Visao t) { double a = Agora; if (a - ultAlerta < 14 || Sel.Contains(t.E.Id)) return; ultAlerta = a; Hud.Ping(t.Pos); Hud.Mensagem(t.E.T == K.Hq ? "Seu centro de comando está sob ataque!" : t.Predio ? $"Ataque: {t.E.D.Name}" : t.E.D.IsWorker ? "Seus operários estão sob ataque" : "Suas tropas estão em combate", true); Hud.Tocar("alerta"); }
+    void Alerta(Visao t) { double a = UltCombate = Agora; if (a - ultAlerta < 14 || Sel.Contains(t.E.Id)) return; ultAlerta = a; Hud.Ping(t.Pos); Hud.Mensagem(t.E.T == K.Hq ? "Seu centro de comando está sob ataque!" : t.Predio ? $"Ataque: {t.E.D.Name}" : t.E.D.IsWorker ? "Seus operários estão sob ataque" : "Suas tropas estão em combate", true); Hud.Tocar("alerta"); }
 
     public override void _Process(double dd)
     {
