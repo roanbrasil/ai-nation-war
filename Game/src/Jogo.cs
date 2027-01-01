@@ -105,7 +105,13 @@ public partial class Jogo : Node3D
         if (!Rede.Vivo && linhas.Count == 0) { Rodando = false; Hud.DaRede(["CAIU"]); }
     }
     public void Sair() { Rede?.Dispose(); Rede = null; Sala?.Dispose(); Sala = null; AbrirVitrine(); }
-    public override void _ExitTree() => Opcoes.SoltarLente(Cam);
+    public override void _ExitTree()
+    {
+        Opcoes.SoltarLente(Cam);
+        // Vigia de saída: raramente o motor não termina de desligar e a última imagem fica presa na tela. A partida já foi salva aqui; em 6 s o processo se encerra.
+        new System.Threading.Thread(() => { System.Threading.Thread.Sleep(6000); Console.Error.WriteLine("VIGIA o motor não fechou em 6 s"); System.Diagnostics.Process.GetCurrentProcess().Kill(); }) { IsBackground = true }.Start();
+        if (Teste == "trava") System.Threading.Thread.Sleep(-1);
+    }
     public override void _Notification(int w) { if (w == NotificationWMCloseRequest || w == NotificationApplicationPaused) { if (P != null && Rodando && !Vitrine) Salvar("automatico"); } if (w == NotificationWMGoBackRequest && P != null) Escapar(); if (w == NotificationExitTree) { Rede?.Dispose(); Sala?.Dispose(); } }
 
     /// Só na tela: abre espaço entre unidades que as regras deixam no mesmo ponto e contorna prédios.
